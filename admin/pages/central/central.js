@@ -76,3 +76,8 @@ document.querySelectorAll(".tools").forEach((tools) => {
   search.oninput = select.onchange = filter;
   filter();
 });
+
+const currentPref = document.querySelector('.pref-menu [aria-current="page"]');
+if (currentPref && currentPref.parentElement.scrollWidth > currentPref.parentElement.clientWidth) {
+  currentPref.parentElement.scrollLeft = currentPref.offsetLeft - currentPref.parentElement.offsetLeft - 8;
+}

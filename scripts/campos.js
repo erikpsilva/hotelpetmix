@@ -82,6 +82,33 @@
           ? "Informe DDI, DDD e número. Exemplo: +55 (11) 91234-5678."
           : "",
     },
+    cartao: {
+      max: 19,
+      formatar: (d) => d.replace(/(\d{4})(?=\d)/g, "$1 "),
+      validar: (d) => {
+        let soma = 0;
+        [...d].reverse().forEach((c, i) => {
+          let n = +c * (i % 2 ? 2 : 1);
+          soma += n > 9 ? n - 9 : n;
+        });
+        return d.length >= 13 && soma % 10 === 0 ? "" : "Número do cartão inválido.";
+      },
+    },
+    validade: {
+      max: 4,
+      formatar: (d) => aplicar(d, "00/00"),
+      validar: (d) => {
+        const mes = +d.slice(0, 2), ano = 2000 + +d.slice(2);
+        const hoje = new Date();
+        if (d.length !== 4 || mes < 1 || mes > 12) return "Use o formato MM/AA.";
+        return ano * 100 + mes < hoje.getFullYear() * 100 + hoje.getMonth() + 1 ? "Cartão vencido." : "";
+      },
+    },
+    cvv: {
+      max: 4,
+      formatar: (d) => d,
+      validar: (d) => (d.length >= 3 ? "" : "Código com 3 ou 4 dígitos."),
+    },
     cep: {
       max: 8,
       formatar: (d) => aplicar(d, "00000-000"),

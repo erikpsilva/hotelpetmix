@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 if (!defined('ROOT')) exit;
 require_once ROOT.'/config/documentos.php';
+require_once ROOT.'/config/asaas_contratacao.php';
 
 function checkoutQuery(string $sql, array $params=[]): PDOStatement
 {
@@ -41,7 +42,7 @@ function validCpf(string $cpf): bool
 
 function holdAddress(array $plan, ?array $order): void
 {
-    global $sessionKey;
+    global $sessionKey,$prefs;
     ensure(!$order || !$order['hotel_id'],'Este pedido já foi pago.');
     $slug=strtolower(field('subdominio'));
     $cpf=preg_replace('/\D/','',field('cpf'));
@@ -57,7 +58,8 @@ function holdAddress(array $plan, ?array $order): void
     ensure(strlen($password)>=12 && strlen($password)<=72 && $password===field('confirmacao'),
         'As senhas devem ser iguais e ter entre 12 e 72 bytes.');
     $values=[$slug,field('hotel'),field('responsavel'),$email,$phone,$cpf,password_hash($password,PASSWORD_DEFAULT),$plan['id'],$plan['mensalidade'],$sessionKey];
-    $set="subdominio=?,hotel=?,responsavel=?,email=?,telefone=?,cpf=?,senha_hash=?,plano_id=?,valor=?,estado='aguardando',expira=NOW()+INTERVAL 30 MINUTE";
+    $prazo=(int)$prefs['prazo'];
+    $set="subdominio=?,hotel=?,responsavel=?,email=?,telefone=?,cpf=?,senha_hash=?,plano_id=?,valor=?,estado='aguardando',expira=NOW()+INTERVAL $prazo MINUTE";
     if ($order) checkoutQuery("UPDATE contratacoes SET $set WHERE sessao=? AND hotel_id IS NULL",$values);
     else checkoutQuery("INSERT INTO contratacoes SET $set,sessao=?",$values);
 }
@@ -65,6 +67,8 @@ function holdAddress(array $plan, ?array $order): void
 function approveSimulation(array $order): void
 {
     global $db;
+    $maintenance=checkoutQuery("SELECT valores FROM configuracoes WHERE grupo='manutencao' FOR UPDATE")->fetchColumn();
+    ensure(!$maintenance || empty(json_decode($maintenance,true)['pausa']),'Novas contratações estão pausadas.');
     $plan=checkoutQuery("SELECT mensalidade FROM planos WHERE id=? AND ativo=1 AND pagamento_demo=1 AND codigo='completo' FOR UPDATE",[$order['plano_id']])->fetchColumn();
     ensure($plan!==false && pagamentoDemoLocal(),'Pagamento demo indisponível.');
     ensure($plan===$order['valor'],'O plano mudou. Volte aos dados e revise o preço.');
@@ -94,14 +98,25 @@ function handleCheckout(string $action): void
     if ($action==='dados') {
         ensure(!$order || (int)field('pedido')===$order['id'],'Atualize a página para retomar o pedido.');
         ensure((bool)$plan,'Plano indisponível.');
-        holdAddress($plan,$order);
+        // Mudou os dados depois de gerar cobrança: cancela a assinatura no Asaas, a menos que já esteja paga.
+        if (!($order && $order['asaas_assinatura'] && asaasDescartarTentativa($db,$order,true))) {
+            holdAddress($plan,$order);
+            checkoutQuery('UPDATE contratacoes SET asaas_cliente=NULL WHERE sessao=? AND hotel_id IS NULL',[$sessionKey]);
+        }
     } else {
         ensure($order && $order['id']===(int)field('pedido'),'Pedido expirado. Comece novamente.');
         if (!$order['hotel_id']) {
             ensure(!$order['vencido'],'O prazo para pagamento terminou. Revise seus dados.');
             if ($action==='aprovar') approveSimulation($order);
             elseif ($action==='recusar') checkoutQuery("UPDATE contratacoes SET estado='recusada' WHERE id=?",[$order['id']]);
-            elseif ($action==='cancelar') checkoutQuery('DELETE FROM contratacoes WHERE id=?',[$order['id']]);
+            elseif ($action==='pix') asaasIniciarPix($db,$order,asaasAmbienteAtivo($GLOBALS['prefs']));
+            elseif ($action==='cartao') asaasPagarCartao($db,$order,[
+                'titular'=>field('titular'),'numero'=>field('numero'),'validade'=>field('validade'),'cvv'=>field('cvv'),
+                'cpf'=>field('cpf_titular'),'cep'=>field('cep'),'numero_endereco'=>field('numero_endereco')],$_SERVER['REMOTE_ADDR']??'',asaasAmbienteAtivo($GLOBALS['prefs']));
+            elseif ($action==='trocar') { if ($order['asaas_assinatura']) asaasDescartarTentativa($db,$order); }
+            elseif ($action==='cancelar') {
+                if (!($order['asaas_assinatura'] && asaasDescartarTentativa($db,$order))) checkoutQuery('DELETE FROM contratacoes WHERE id=?',[$order['id']]);
+            }
             else throw new DomainException('Operação inválida.');
         } elseif ($action==='retomar' && $order['estado']==='falha') {
             checkoutQuery("UPDATE contratacoes SET estado='paga',proxima_tentativa=NOW(),tentativas=0 WHERE id=?",[$order['id']]);

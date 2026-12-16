@@ -1,0 +1,111 @@
+<?php
+declare(strict_types=1);
+
+// Webhook do Asaas: https://hotelpetmix.com.br/asaas/webhook
+// Configurar nas duas contas do Asaas (sandbox e produção), cada uma com o token do seu ambiente em secrets/asaas.json.
+// O token recebido identifica o ambiente: um evento de homologação nunca vira pagamento de produção.
+// Eventos usados: PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_REFUNDED.
+
+if (!defined('ROOT') || $subdomain !== null || ($route[1] ?? '') !== 'webhook') {
+    http_response_code(404);
+    exit;
+}
+require_once ROOT . '/config/asaas_contratacao.php';
+header('Content-Type: application/json');
+
+function webhookResposta(int $status, string $texto): never
+{
+    http_response_code($status);
+    exit(json_encode(['ok' => $status < 300, 'mensagem' => $texto]));
+}
+
+function registrarEvento(PDO $db, int $pagamento, string $provedor, string $eventoId): void
+{
+    asaasSql($db, 'INSERT INTO eventos_pagamento(pagamento_id,provedor,evento_externo,processado_em) VALUES (?,?,?,NOW())',
+        [$pagamento, $provedor, $eventoId]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') webhookResposta(405, 'Use POST.');
+$recebido = (string)($_SERVER['HTTP_ASAAS_ACCESS_TOKEN'] ?? '');
+$amb = null;
+$configurado = false;
+foreach (array_keys(ASAAS_AMBIENTES) as $ambiente) {
+    $config = asaasConfig($ambiente);
+    if (!$config || strlen($config['webhook_token']) < 16) continue;
+    $configurado = true;
+    if (hash_equals($config['webhook_token'], $recebido)) $amb = $ambiente;
+}
+if (!$configurado) webhookResposta(503, 'Webhook não configurado.');
+if (!$amb) webhookResposta(401, 'Token inválido.');
+$provedor = asaasProvedor($amb);
+$evento = json_decode((string)file_get_contents('php://input'), true);
+$cobranca = $evento['payment'] ?? null;
+if (!is_array($evento) || !is_array($cobranca) || empty($evento['event']) || empty($cobranca['id'])) {
+    webhookResposta(400, 'Evento inválido.');
+}
+$tipo = (string)$evento['event'];
+$eventoId = (string)($evento['id'] ?? ($tipo . '-' . $cobranca['id']));
+if (!in_array($tipo, ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED', 'PAYMENT_OVERDUE', 'PAYMENT_REFUNDED'], true)) {
+    webhookResposta(200, 'Evento ignorado.');
+}
+
+$db = getDbConnection();
+try {
+    $db->beginTransaction();
+    $pagamento = asaasSql($db, 'SELECT * FROM pagamentos WHERE provedor=? AND referencia=? FOR UPDATE',
+        [$provedor, $cobranca['id']])->fetch();
+    if ($pagamento && asaasSql($db, 'SELECT id FROM eventos_pagamento WHERE provedor=? AND evento_externo=?',
+        [$provedor, $eventoId])->fetch()) {
+        $db->commit();
+        webhookResposta(200, 'Evento já processado.');
+    }
+    $assinatura = !empty($cobranca['subscription'])
+        ? asaasSql($db, 'SELECT * FROM assinaturas WHERE referencia_externa=? FOR UPDATE', [$cobranca['subscription']])->fetch()
+        : null;
+
+    if ($tipo === 'PAYMENT_CONFIRMED' || $tipo === 'PAYMENT_RECEIVED') {
+        // Confirma pelo próprio Asaas antes de liberar algo (não confia só no corpo recebido).
+        $cobranca = asaas($amb, 'GET', '/payments/' . rawurlencode($cobranca['id']));
+        if (!asaasPago((string)$cobranca['status'])) {
+            $db->commit();
+            webhookResposta(200, 'Cobrança ainda não paga.');
+        }
+        $ref = (string)($cobranca['externalReference'] ?? '');
+        $pedido = asaasSql($db, 'SELECT * FROM contratacoes WHERE asaas_ambiente=? AND (asaas_cobranca=? OR (asaas_assinatura IS NOT NULL AND asaas_assinatura=?)
+            OR (?<>\'\' AND CONCAT(\'contratacao-\',id)=?)) ORDER BY id LIMIT 1 FOR UPDATE',
+            [$amb, $cobranca['id'], $cobranca['subscription'] ?? '', $ref, $ref])->fetch();
+        if ($pedido && !$pedido['hotel_id']) {
+            // Primeira mensalidade: cria o hotel e a fila implanta o banco.
+            asaasConcluir($db, $pedido, $cobranca);
+        } elseif ($pagamento) {
+            if ($pagamento['estado'] !== 'confirmado') {
+                asaasSql($db, "UPDATE pagamentos SET estado='confirmado',confirmado_em=NOW() WHERE id=?", [$pagamento['id']]);
+            }
+            registrarEvento($db, (int)$pagamento['id'], $provedor, $eventoId);
+        } elseif ($assinatura && $assinatura['estado'] !== 'cancelada') {
+            // Renovação mensal: registra o recebimento e avança o vencimento.
+            $vencimento = $cobranca['dueDate'] ?? date('Y-m-d');
+            asaasSql($db, "INSERT INTO pagamentos(assinatura_id,provedor,referencia,valor,competencia,estado,confirmado_em)
+                VALUES (?,?,?,?,?,'confirmado',NOW())",
+                [$assinatura['id'], $provedor, $cobranca['id'], number_format((float)$cobranca['value'], 2, '.', ''), $vencimento]);
+            registrarEvento($db, (int)$db->lastInsertId(), $provedor, $eventoId);
+            asaasSql($db, "UPDATE assinaturas SET estado='ativa',
+                proximo_vencimento=GREATEST(COALESCE(proximo_vencimento,'1000-01-01'),DATE_ADD(?, INTERVAL 1 MONTH)) WHERE id=?",
+                [$vencimento, $assinatura['id']]);
+        }
+    } elseif ($tipo === 'PAYMENT_OVERDUE') {
+        if ($assinatura && $assinatura['estado'] === 'ativa') {
+            asaasSql($db, "UPDATE assinaturas SET estado='atrasada' WHERE id=?", [$assinatura['id']]);
+        }
+    } elseif ($tipo === 'PAYMENT_REFUNDED' && $pagamento && $pagamento['estado'] === 'confirmado') {
+        // Estorno feito no Asaas: registra, sem suspender o hotel automaticamente (mesma regra do estorno manual).
+        asaasSql($db, "UPDATE pagamentos SET estado='estornado',estornado_em=NOW() WHERE id=?", [$pagamento['id']]);
+        registrarEvento($db, (int)$pagamento['id'], $provedor, $eventoId);
+    }
+    $db->commit();
+    webhookResposta(200, 'Processado.');
+} catch (Throwable $erro) {
+    if ($db->inTransaction()) $db->rollBack();
+    error_log('HotelPetMix: webhook Asaas falhou em ' . $tipo . ' (' . $erro->getCode() . ')');
+    webhookResposta(500, 'Falha ao processar. O Asaas tentará novamente.');
+}

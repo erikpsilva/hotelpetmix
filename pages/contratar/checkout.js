@@ -31,3 +31,19 @@ if(document.querySelector('#waiting')){
  }
  setTimeout(poll,1800);
 }
+document.querySelectorAll('[data-copy]').forEach(button=>{
+ button.onclick=async()=>{
+  const field=document.querySelector(button.dataset.copy);
+  try{await navigator.clipboard.writeText(field.value)}catch{field.select();document.execCommand('copy')}
+  button.textContent='✓ Código copiado';
+ };
+});
+// Evita cobrança duplicada por clique repetido enquanto o servidor fala com o Asaas.
+document.querySelectorAll('form').forEach(form=>{
+ form.addEventListener('submit',event=>{
+  if(form.dataset.enviando){event.preventDefault();return}
+  form.dataset.enviando='1';
+  const button=event.submitter;
+  if(button&&button.classList.contains('primary')){button.setAttribute('aria-busy','true');button.textContent='Processando…'}
+ });
+});

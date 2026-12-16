@@ -3,15 +3,22 @@ declare(strict_types=1);
 
 if (PHP_SAPI!=='cli') exit;
 require __DIR__.'/provisionar.php';
+require __DIR__.'/../config/asaas_contratacao.php';
 $secrets=dirname(__DIR__,3).'/hotelpetmix-runtime/secrets';
 $mutex=fopen($secrets.'/ativacoes.lock','c');
 if (!$mutex || !flock($mutex,LOCK_EX|LOCK_NB)) exit;
 
 $db=null;
+$limpezaAsaas=0;
 while (true) {
     try {
         $db??=conexaoAdministrativa($secrets);
-        $db->exec("DELETE FROM contratacoes WHERE hotel_id IS NULL AND expira<=NOW() LIMIT 100");
+        // Pedidos com cobrança no Asaas são conferidos antes de sair (um Pix pode ter sido pago no último minuto).
+        $db->exec("DELETE FROM contratacoes WHERE hotel_id IS NULL AND asaas_assinatura IS NULL AND expira<=NOW() LIMIT 100");
+        if (asaasAlgumConfigurado() && time()-$limpezaAsaas>=60) {
+            $limpezaAsaas=time();
+            asaasLimparExpirados($db);
+        }
         $job=$db->query("SELECT hotel_id,tentativas FROM contratacoes
             WHERE estado='paga' AND proxima_tentativa<=NOW() ORDER BY proxima_tentativa LIMIT 1")->fetch(PDO::FETCH_ASSOC);
         if (!$job) {

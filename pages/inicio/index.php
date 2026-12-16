@@ -1,7 +1,12 @@
 <?php
 declare(strict_types=1);
 
-$plan=getDbConnection()->query("SELECT mensalidade FROM planos WHERE codigo='completo' AND ativo=1")->fetchColumn();
+require_once ROOT.'/config/preferencias.php';
+$db=getDbConnection();
+$prefs=preferenciasPlataforma($db);
+$offer=$db->query("SELECT nome,mensalidade FROM planos WHERE codigo='completo' AND ativo=1")->fetch();
+$plan=$offer['mensalidade']??false;
+$escape=static fn($v)=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 $price=$plan===false?'Plano indisponível':'R$ '.number_format((float)$plan,2,',','.');
 $checkout=BASE_URL.'/contratar';
 $features = [
@@ -19,7 +24,7 @@ $features = [
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HotelPetMix | Sistema de gestão para hotéis de pets</title>
-    <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel por <?=$price?> por mês.">
+    <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel <?=$offer?'por '.$price.' por mês':'com o HotelPetMix'?>.">
     <link rel="stylesheet" href="./assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="./styles/style.min.css?v=<?= filemtime(ROOT . '/styles/style.min.css') ?>">
     <script defer src="./pages/inicio/home.js"></script>
@@ -44,7 +49,7 @@ $features = [
             <span class="label"><i class="fa-solid fa-paw"></i> Gestão para hotéis de pets</span>
             <h1>Seu hotel pet<br>mais <em>organizado.</em></h1>
             <p>Controle reservas, vagas e diárias, conheça cada pet e tenha um site com a sua marca. Tudo em um só lugar.</p>
-            <div class="price">Por apenas <strong><?=$price?></strong> /mês</div>
+            <div class="price"><?php if ($offer): ?>Por apenas <strong><?=$price?></strong> /mês<?php else: ?>Contratações indisponíveis<?php endif ?></div>
             <div class="actions">
                 <a class="btn" href="<?=$checkout?>">Contrate a plataforma <i class="fa-solid fa-arrow-right"></i></a>
                 <a href="#agenda"><i class="fa-regular fa-circle-play"></i> Ver como funciona</a>
@@ -108,8 +113,8 @@ $features = [
                 <b>Exemplo · dogfeliz.hotelpetmix.com.br</b>
             </div>
             <div class="offer">
-                <h3>HotelPetMix completo</h3>
-                <div class="price"><strong><?=$price?></strong> /mês</div>
+                <h3><?=$escape($offer['nome']??'Plano indisponível')?></h3>
+                <?php if ($offer): ?><div class="price"><strong><?=$price?></strong> /mês</div><?php endif ?>
                 <p>Site personalizado, agenda, reservas online e gestão de tutores e pets.</p>
                 <a class="btn" href="<?=$checkout?>"><i class="fa-solid fa-arrow-right"></i> Contrate a plataforma</a>
                 <small>Cadastre seu hotel e escolha seu endereço aqui mesmo.</small>
@@ -123,6 +128,8 @@ $features = [
         <details><summary>O tutor pode cadastrar mais de um pet?</summary><p>Sim. Cada pet tem uma ficha própria. Se ainda não houver uma ficha, o tutor pode criá-la durante o agendamento.</p></details>
     </section>
 </main>
-<footer class="wrap bar"><a href="#topo"><img class="brand" src="./images/logo.png" alt="HotelPetMix"></a>Um produto MultiMix Store</footer>
+<footer class="wrap bar"><a href="#topo"><img class="brand" src="./images/logo.png" alt="HotelPetMix"></a><div>Um produto <?php if ($prefs['loja']): ?><a href="<?=$escape($prefs['loja'])?>"><?=$escape($prefs['empresa'])?></a><?php else: ?><?=$escape($prefs['empresa'])?><?php endif ?>
+<?php if ($prefs['suporte']): ?> · <a href="mailto:<?=$escape($prefs['suporte'])?>">E-mail de suporte</a><?php endif ?>
+<?php if ($prefs['whatsapp']): ?> · <a href="https://wa.me/<?=$escape($prefs['whatsapp'])?>">WhatsApp de suporte</a><?php endif ?></div></footer>
 </body>
 </html>

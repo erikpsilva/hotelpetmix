@@ -2,6 +2,7 @@
 declare(strict_types=1);
 if (!defined('ROOT')) exit;
 require_once ROOT.'/config/documentos.php';
+require_once ROOT.'/config/asaas_contratacao.php';
 
 function queryCentral(string $sql, array $params=[]): PDOStatement
 {
@@ -45,6 +46,7 @@ function authenticateCentral(bool $setup): void
     ensure($user && password_verify($password,$user['senha']),'E-mail ou senha inválidos.');
     unset($user['senha']);
     session_regenerate_id(true);
+    $_SESSION['central_atividade']=time();
     $_SESSION['usuario']=$user+['hotel'=>''];
     unset($_SESSION['central_token']);
 }
@@ -61,6 +63,20 @@ function saveCentral(string $action): string
     global $db,$today;
     $id=(int)field('id');
     switch ($action) {
+        case 'configuracoes':
+            return salvarPreferencias(requiredField('grupo'));
+        case 'plano':
+            return salvarPlanoCentral($id);
+        case 'asaas_ambiente':
+            $novo=field('ambiente');
+            ensure(isset(ASAAS_AMBIENTES[$novo]),'Ambiente inválido.');
+            $nome=ASAAS_AMBIENTES[$novo]['nome'];
+            // Voltar para homologação é sempre permitido; produção exige a chave de produção válida.
+            ensure($novo==='homologacao' || asaasConfig($novo)!==null,"Cadastre a chave de $nome no servidor antes de ativar.");
+            queryCentral("INSERT INTO configuracoes(grupo,valores) VALUES ('asaas',?) ON DUPLICATE KEY UPDATE valores=VALUES(valores)",
+                [json_encode(['ambiente'=>$novo],JSON_THROW_ON_ERROR)]);
+            recordAction($action,0,"Asaas em $nome");
+            return "Asaas em $nome. As novas contratações já usam este ambiente.";
         case 'pagamento_demo':
             ensure(pagamentoDemoLocal(), 'Disponível apenas no ambiente local.');
             $valor=field('ativo');

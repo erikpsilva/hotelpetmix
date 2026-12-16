@@ -31,7 +31,7 @@ foreach ($contracts as $contract) {
     $due=$contract['proximo_vencimento'];
     if (!$contract['simulado'] && $contract['estado']==='ativa') $recurring+=(int)round($contract['valor_mensal']*100);
     if ($contract['estado']==='atrasada' || ($due && $due<$today)) $overdue[]=$contract;
-    elseif ($due && $due<=date('Y-m-d',strtotime('+7 days'))) $pending[]=$contract;
+    elseif ($due && $due<=date('Y-m-d',strtotime('+'.$prefs['aviso'].' days'))) $pending[]=$contract;
 }
 $ready=array_filter($hotels,fn($hotel)=>$hotel['estado']==='pendente' && $hotel['assinatura']==='ativa');
 $months=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -52,8 +52,8 @@ metric('Líquido · '.$period,reais(($received-$refunds)/100),'wallet','faturame
 <?php
 $from=date('Y-m-d',strtotime("$start -5 months"));
 $series=queryCentral("SELECT periodo,SUM(valor) FROM (
-    SELECT DATE_FORMAT(confirmado_em,'%Y-%m') periodo,valor FROM pagamentos WHERE provedor<>'simulado' AND confirmado_em>=? AND confirmado_em<? AND estado IN ('confirmado','estornado')
-    UNION ALL SELECT DATE_FORMAT(estornado_em,'%Y-%m'),-valor FROM pagamentos WHERE provedor<>'simulado' AND estornado_em>=? AND estornado_em<? AND estado='estornado'
+    SELECT DATE_FORMAT(confirmado_em,'%Y-%m') periodo,valor FROM pagamentos WHERE provedor NOT IN ('simulado','asaas-homologacao') AND confirmado_em>=? AND confirmado_em<? AND estado IN ('confirmado','estornado')
+    UNION ALL SELECT DATE_FORMAT(estornado_em,'%Y-%m'),-valor FROM pagamentos WHERE provedor NOT IN ('simulado','asaas-homologacao') AND estornado_em>=? AND estornado_em<? AND estado='estornado'
     ) fluxo GROUP BY periodo",[$from,$end,$from,$end])->fetchAll(PDO::FETCH_KEY_PAIR);
 $scale=max([1,...array_map('abs',array_values($series))]);
 ?>
@@ -66,7 +66,7 @@ $scale=max([1,...array_map('abs',array_values($series))]);
 </div><small>Seis meses até <?=$period?> · recebimentos menos estornos</small>
 </section>
 <section><div class="heading"><h2>Acompanhamento</h2></div>
-<?php foreach ([['Contratos em atraso',count($overdue),'assinaturas'],['Vencimentos em até 7 dias',count($pending),'assinaturas'],['Cobranças pendentes',count(array_filter($payments,fn($p)=>$p['estado']==='pendente')),'pagamentos'],['Hotéis suspensos',count(array_filter($hotels,fn($h)=>$h['estado']==='suspenso')),'hoteis']] as [$label,$total,$target]): ?>
+<?php foreach ([['Contratos em atraso',count($overdue),'assinaturas'],['Vencimentos em até '.$prefs['aviso'].($prefs['aviso']===1?' dia':' dias'),count($pending),'assinaturas'],['Cobranças pendentes',count(array_filter($payments,fn($p)=>$p['estado']==='pendente')),'pagamentos'],['Hotéis suspensos',count(array_filter($hotels,fn($h)=>$h['estado']==='suspenso')),'hoteis']] as [$label,$total,$target]): ?>
 <a class="follow" href="<?=h(linkTo($target))?>"><?=$label?><b><?=$total?> →</b></a>
 <?php endforeach ?></section>
 </div>
@@ -114,8 +114,8 @@ elseif ($page==='assinaturas'):
 tableStart('Assinaturas',['Hotel','Plano','Mensalidade','Vencimento ou fim','Situação','Ações'],button('assinatura','+ Nova assinatura'));
 foreach ($contracts as $c):
 $status=$c['estado']!=='cancelada' && $c['proximo_vencimento'] && $c['proximo_vencimento']<$today?'atrasada':$c['estado']; ?>
-<tr><td><b><?=h($c['nome'])?></b><small>Contrato #<?=$c['id']?></small></td><td><?=h($c['plano'])?><?=$c['simulado']?' · Simulação':''?></td><td><?=reais($c['valor_mensal'])?></td>
-<td><?=dataBR($c['estado']==='cancelada'?$c['fim']:$c['proximo_vencimento'])?></td><td><?=badge($status)?></td><td>
+<tr><td><b><?=h($c['nome'])?></b><small>Contrato #<?=$c['id']?></small></td><td><?=h($c['plano'])?><?=$c['simulado']?' · Teste':''?></td><td><?=reais($c['valor_mensal'])?></td>
+<td><?=dataBR($c['estado']==='cancelada'?$c['fim']:$c['proximo_vencimento'])?></td><td><?=badge($status)?><?php if ($status==='atrasada' && $c['proximo_vencimento'] && $c['proximo_vencimento']<date('Y-m-d',strtotime('-'.$prefs['tolerancia'].' days'))): ?><small>Revisar acesso</small><?php endif ?></td><td>
 <?php if ($c['estado']!=='cancelada'):
 echo button('pagamento','Registrar cobrança',['assinatura_id'=>$c['id']]);
 echo button('cancelar','Cancelar',['id'=>$c['id'],'alvo'=>$c['nome']]);

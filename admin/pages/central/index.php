@@ -3,6 +3,8 @@ declare(strict_types=1);
 if (!defined('ROOT') || !isset($panel) || $subdomain!==null) { http_response_code(404); exit; }
 
 require_once ROOT.'/config/forms.php';
+require_once ROOT.'/config/preferencias.php';
+require __DIR__.'/preferencias.php';
 require __DIR__.'/actions.php';
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
@@ -10,14 +12,23 @@ date_default_timezone_set('America/Sao_Paulo');
 session_start();
 validateHotelSession();
 $db=getDbConnection();
+$prefs=preferenciasPlataforma($db);
+if (isset($_SESSION['central_atividade']) && time()-$_SESSION['central_atividade'] >= $prefs['sessao']*60) {
+    unset($_SESSION['usuario'],$_SESSION['central_token'],$_SESSION['central_atividade']);
+    $_SESSION['central_flash']='Sessão expirada. Entre novamente.';
+}
 $today=date('Y-m-d');
 $token=$_SESSION['central_token']??=bin2hex(random_bytes(32));
 $url=ADMIN_BASE_URL.'/central';
 $admin=firstRow("SELECT id,nome_completo FROM admin_usuarios WHERE id=? AND nivel_acesso='admin'",[$_SESSION['usuario']['id']??0]);
+if ($admin) $_SESSION['central_atividade']=time();
 $setup=!$admin && PHP_SAPI==='cli-server' && $_SERVER['REMOTE_ADDR']==='127.0.0.1'
     && $_SERVER['HTTP_HOST']==='127.0.0.1:8764' && !firstRow("SELECT id FROM admin_usuarios WHERE nivel_acesso='admin' LIMIT 1");
 $pages=['inicio'=>['Visão geral','house'],'hoteis'=>['Hotéis','hotel'],'assinaturas'=>['Assinaturas','file-contract'],
-    'pagamentos'=>['Pagamentos','credit-card'],'faturamento'=>['Faturamento','chart-column'],'historico'=>['Histórico','clock-rotate-left']];
+    'pagamentos'=>['Pagamentos','credit-card'],'faturamento'=>['Faturamento','chart-column'],'historico'=>['Histórico','clock-rotate-left'],
+    'configuracoes'=>['Configurações','gear']];
+$groups=gruposConfiguracao();
+$tab=is_string($_GET['aba']??null) && isset($groups[$_GET['aba']]) ? $_GET['aba'] : 'geral';
 $page=(string)($_GET['secao']??'inicio');
 if (!isset($pages[$page])) $page='inicio';
 $month=(string)($_GET['mes']??'');
@@ -53,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         $message=saveCentral(field('acao'));
         $db->commit();
         $_SESSION['central_flash']=$message;
-        header('Location: '.linkTo($page),true,303);
+        header('Location: '.linkTo($page).($page==='configuracoes'?'&aba='.$tab:''),true,303);
         exit;
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
@@ -64,15 +75,15 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 }
 if ($admin) {
     $hotels=queryCentral("SELECT h.id,h.nome,h.responsavel,h.subdominio,h.email,h.telefone,h.documento,h.estado,a.id contrato,a.estado assinatura,c.estado implantacao FROM hoteis h LEFT JOIN contratacoes c ON c.hotel_id=h.id LEFT JOIN assinaturas a ON a.hotel_id=h.id AND a.estado<>'cancelada' ORDER BY h.nome")->fetchAll();
-    $contracts=queryCentral("SELECT a.*,h.nome,p.nome plano, EXISTS(SELECT 1 FROM pagamentos pg WHERE pg.assinatura_id=a.id AND pg.provedor='simulado') simulado FROM assinaturas a JOIN hoteis h ON h.id=a.hotel_id JOIN planos p ON p.id=a.plano_id ORDER BY a.estado='cancelada',a.proximo_vencimento")->fetchAll();
+    $contracts=queryCentral("SELECT a.*,h.nome,p.nome plano, EXISTS(SELECT 1 FROM pagamentos pg WHERE pg.assinatura_id=a.id AND pg.provedor IN ('simulado','asaas-homologacao')) simulado FROM assinaturas a JOIN hoteis h ON h.id=a.hotel_id JOIN planos p ON p.id=a.plano_id ORDER BY a.estado='cancelada',a.proximo_vencimento")->fetchAll();
     $payments=queryCentral("SELECT p.*,a.hotel_id,h.nome FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id ORDER BY p.id DESC")->fetchAll();
     $cash=queryCentral("SELECT data_mov,nome,referencia,tipo,valor FROM (
         SELECT confirmado_em data_mov,h.nome,p.referencia,'Recebimento' tipo,p.valor
         FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id
-        WHERE p.provedor<>'simulado' AND p.estado IN ('confirmado','estornado') AND confirmado_em>=? AND confirmado_em<?
+        WHERE p.provedor NOT IN ('simulado','asaas-homologacao') AND p.estado IN ('confirmado','estornado') AND confirmado_em>=? AND confirmado_em<?
         UNION ALL SELECT estornado_em,h.nome,p.referencia,'Estorno',-p.valor
         FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id
-        WHERE p.provedor<>'simulado' AND p.estado='estornado' AND estornado_em>=? AND estornado_em<?
+        WHERE p.provedor NOT IN ('simulado','asaas-homologacao') AND p.estado='estornado' AND estornado_em>=? AND estornado_em<?
         ) movimentos ORDER BY data_mov DESC",[$start,$end,$start,$end])->fetchAll();
     if ($page==='faturamento' && isset($_GET['csv'])) {
         header('Content-Type: text/csv; charset=utf-8');
@@ -103,6 +114,7 @@ if ($admin) {
 <small>ADMINISTRAÇÃO DA PLATAFORMA</small>
 <h1><?=$setup?'Primeiro acesso':'Entrar na central'?></h1>
 <?php if ($setup): ?><p>Crie sua conta de administrador geral. Esta etapa fica disponível apenas neste computador, enquanto não houver administrador.</p><?php endif ?>
+<?php if ($message): ?><p><?=h($message)?></p><?php endif ?>
 <?php if ($error): ?><p role="alert"><?=h($error)?></p><?php endif ?>
 <form method="post"><?php fields('entrar')?>
 <?php if ($setup): ?>
@@ -117,7 +129,7 @@ if ($admin) {
 <?php else: ?>
 <aside>
 <img class="logo" src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix">
-<div class="hotel"><i class="fa-solid fa-shield-halved"></i><div><b>Central da plataforma</b><small>MultiMix Store</small></div></div>
+<div class="hotel"><i class="fa-solid fa-shield-halved"></i><div><b>Central da plataforma</b><small><?=h($prefs['empresa'])?></small></div></div>
 <nav><?php foreach ($pages as $key=>[$label,$icon]): ?>
 <a class="<?=$page===$key?'active':''?>" href="<?=h(linkTo($key))?>"><i class="fa-solid fa-<?=$icon?>"></i><?=$label?></a>
 <?php endforeach ?></nav>
@@ -134,7 +146,7 @@ if ($admin) {
 <div id="content">
 <?php if ($error): ?><div role="alert"><?=h($error)?></div><?php endif ?>
 <?php if ($message): ?><div role="status"><?=h($message)?></div><?php endif ?>
-<?php require __DIR__.'/views.php'; ?>
+<?php require __DIR__.($page==='configuracoes'?'/configuracoes.php':'/views.php'); ?>
 </div></main>
 <?php require __DIR__.'/dialogs.php'; ?>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>

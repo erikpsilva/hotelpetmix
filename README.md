@@ -33,6 +33,22 @@ Para automatizar, forneça `HPM_ADMIN_NAME`, `HPM_ADMIN_CPF`, `HPM_ADMIN_PASSWOR
 
 Execute `php database/migrate.php` também em instalações existentes para aplicar a etapa 003. Na central, abra **Pagamentos → Pagamento demo**. O modo inicia ativo em localhost e na porta 8764. Clique em **Contratar**, preencha os dados de teste, revise e confirme a simulação. A aprovação cria um hotel persistente e não gera cobrança real nem receita no faturamento. A fila de ativações e o roteador em `127.0.0.1:8764` precisam estar rodando para liberar e acessar o hotel.
 
+### Configurações gerais
+
+Execute `php database/migrate.php` antes de usar esta versão. A etapa 004 cria a tabela de preferências. Abra [Configurações da central](http://localhost/hotelpetmix/admin/central?secao=configuracoes) após entrar como administrador. As opções de SMTP, provedor de pagamento real e backups guardam preferências para integrações futuras.
+
+### Pagamento Asaas (Pix e cartão)
+
+Execute `php database/migrate.php` para aplicar a etapa 005. Ela adiciona os campos do Asaas aos pedidos de contratação. O sistema começa em **homologação**, o sandbox do Asaas, sem cobrança real.
+
+1. Copie `database/runtime/asaas.exemplo.json` para `C:\xampp\hotelpetmix-runtime\secrets\asaas.json`. Nunca coloque esse arquivo no Git.
+2. Preencha `api_key` com a chave de cada conta: `$aact_hmlg_...` para o sandbox e `$aact_prod_...` para a produção. Preencha `webhook_token` com um texto aleatório de 16 caracteres ou mais, diferente em cada ambiente.
+3. Na central, abra **Configurações → Métodos de pagamento**. Escolha **Asaas** em Provedor de pagamento e salve. O cartão do Asaas mostra o ambiente em uso e a situação das chaves.
+4. Para cobrar de verdade, use **Usar produção** no mesmo cartão. O botão só fica disponível com uma chave de produção válida. Voltar para homologação é sempre possível.
+5. Em cada conta do Asaas, cadastre o webhook `https://hotelpetmix.com.br/asaas/webhook` com o token do ambiente e os eventos `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE` e `PAYMENT_REFUNDED`.
+
+Reinicie o `iniciar.cmd` depois de atualizar, para a fila carregar o código novo. Pagamentos de homologação não entram no faturamento da central.
+
 ### Reexecução e recuperação
 
 Em uma instalação completa, o comando verifica a estrutura e as conexões sem recriar os bancos. Se encontrar apenas parte dos bancos, usuários ou arquivos de credenciais, ele interrompe a execução. Alterações de estrutura no MariaDB podem persistir após uma falha. Preserve os dados e as credenciais, confira o erro e restaure o conjunto a partir de backup quando necessário. A etapa 003 atualiza somente a central e preserva os hotéis já contratados.

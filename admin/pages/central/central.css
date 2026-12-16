@@ -220,3 +220,57 @@ dialog .actions {
 .demo-pay p { max-width:58ch; line-height:1.5; margin:0 }
 .demo-pay form { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
 .demo-pay a.primary { display:inline-flex; align-items:center; text-decoration:none; padding:12px 18px; border-radius:12px }
+
+.prefs {display:grid; grid-template-columns:minmax(220px,265px) minmax(0,1fr); gap:22px; align-items:start}
+.pref-menu {display:grid; gap:4px; padding:10px; background:white; border:1px solid var(--line); border-radius:18px}
+.pref-menu a {display:flex; align-items:center; gap:12px; padding:14px 12px; border-radius:11px; font-size:14px; color:#486564}
+.pref-menu i {width:18px; text-align:center; color:#55827c}
+.pref-menu a:hover {background:#f3f8f6}
+.pref-menu a[aria-current] {background:#e2f5ed; color:var(--green)}
+.pref-menu a[aria-current] i {color:#d64b0d}
+.pref-body {padding:clamp(18px,3vw,36px); overflow-wrap:anywhere}
+.pref-top,.pref-actions,.pref-info {display:flex; align-items:center; gap:14px}
+.pref-top i {display:grid; place-items:center; width:52px; height:52px; flex:none; border-radius:16px; background:#fff0df; color:#ce480d; font-size:21px}
+.pref-top small {font-size:11px; font-weight:800; letter-spacing:1.3px}
+.pref-top h1 {font-size:clamp(23px,2.3vw,32px); line-height:1.15; letter-spacing:-.9px}
+.pref-body>p {margin:18px 0 24px; color:var(--muted)}
+.pref-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:18px; margin:22px 0}
+.pref-grid label {margin:0; min-width:0}
+.pref-grid input,.pref-grid select {width:100%; min-width:0}
+.pref-wide {grid-column:1/-1}
+.pref-actions,.pref-info {justify-content:space-between; flex-wrap:wrap}
+.pref-actions {border-top:1px solid var(--line); padding-top:18px; margin-top:24px}
+.pref-body .pref-check {display:flex; gap:10px; align-items:center; margin:0; cursor:pointer}
+.pref-check input {width:18px; height:18px; flex:none; margin:0; accent-color:var(--green)}
+.pref-info,.pref-warn {padding:16px; background:#edf7f3; border-radius:14px; margin:12px 0}
+.pref-warn {background:#fff4e5; color:#874110}
+.pref-plan {border-top:1px solid var(--line); padding:18px 0}
+.pref-plan summary {cursor:pointer; font-weight:800; color:var(--green); font-size:16px}
+.pref-plan summary small {font-weight:500; margin-top:5px}
+@media(max-width:1080px){
+  .prefs {grid-template-columns:minmax(0,1fr); gap:14px}
+  .pref-menu {grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+  .pref-menu a {padding:10px; font-size:13px}
+}
+@media(max-width:600px){
+  .pref-menu {display:flex; overflow-x:auto; scroll-padding:8px}
+  .pref-menu a {white-space:nowrap; flex:none}
+  .pref-actions .primary {width:100%}
+}
+/* Asaas: homologação e produção */
+.pref-asaas {padding:18px; border:1px solid #d7e7e1; border-radius:16px; margin:12px 0; background:#fbfdfc}
+.pref-asaas-top {display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap}
+.pref-asaas-top small,.pref-amb-item small {display:block; color:#5d7471}
+.pref-badge {padding:5px 12px; border-radius:20px; font-size:13px; font-weight:800}
+.pref-badge-homologacao {background:#fff1d6; color:#8a4b00}
+.pref-badge-producao {background:#d8f3e6; color:#06604b}
+.pref-amb {display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin:14px 0}
+.pref-amb-item {padding:14px; border:1px solid #d7e7e1; border-radius:14px; background:white}
+.pref-amb-item.on {border-color:#0c655b; box-shadow:inset 0 0 0 1px #0c655b}
+.pref-amb-item ul {list-style:none; padding:0; margin:10px 0; font-size:13px}
+.pref-amb-item li {margin:4px 0}
+.pref-amb-item .ok i {color:#0c8a5b}
+.pref-amb-item .falta i {color:#c2410c}
+.pref-amb-item em {font-style:normal; font-weight:800; color:#0c655b}
+.pref-amb-item button[disabled] {opacity:.5; cursor:not-allowed}
+.pref-asaas code {font-size:12px; overflow-wrap:anywhere}

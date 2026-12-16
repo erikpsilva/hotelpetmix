@@ -15,6 +15,14 @@ function concluirMigracoes(PDO $db, string $dir): void
     }
     $db->exec("ALTER TABLE hotelpetmix.planos ADD COLUMN IF NOT EXISTS pagamento_demo BOOLEAN NOT NULL DEFAULT TRUE");
     echo "003 - Configuração de pagamento demo verificada.\n";
+    $db->exec(file_get_contents(__DIR__ . '/configuracoes.sql'));
+    echo "004 - Configurações da central verificadas.\n";
+    $db->exec(file_get_contents(__DIR__ . '/asaas.sql'));
+    $segredoAsaas = $dir . '/asaas.json';
+    echo "005 - Pagamento Asaas verificado. Ambiente inicial: homologação.\n";
+    if (!is_file($segredoAsaas)) {
+        echo "      Para cobrar, copie database/runtime/asaas.exemplo.json para $segredoAsaas e preencha as chaves.\n";
+    }
     if (getenv('HPM_ADMIN_PASSWORD') === false) {
         echo "002 - Cadastro opcional da central disponível em database/admin.ps1.\n";
         return;

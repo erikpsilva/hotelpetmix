@@ -4,7 +4,7 @@ Atualização em 16/12/2026 · Documento de continuidade para quem for trabalhar
 
 **Regra do proprietário — Contratar abre o fluxo no próprio site.** Nunca encaminhar a venda da plataforma para o WhatsApp. O WhatsApp cadastrado pelo estabelecimento continua sendo um contato opcional para tutores.
 
-A contratação local com pagamento demo foi verificada por HTTP até o login no hotel criado. A validação visual pelo proprietário continua pendente. A seção 7 descreve as decisões da implementação e o roteiro de aceite. Gateway real, publicação e DNS ainda não foram configurados.
+A contratação local com pagamento demo foi verificada por HTTP até o login no hotel criado. A validação visual pelo proprietário continua pendente. A seção 7 descreve as decisões da implementação e o roteiro de aceite. A cobrança real pelo **Asaas** (Pix e cartão, homologação e produção) foi implementada em 16/12/2026 e ainda não foi testada com chave de sandbox. Publicação e DNS ainda não foram configurados.
 
 ## 1. Produto e decisões do proprietário
 
@@ -14,7 +14,8 @@ O HotelPetMix é um SaaS da MultiMix Store para hotéis e creches de animais. O 
 - Um plano completo, código `completo`, por **R$ 29,90 ao mês**. As sugestões antigas de três planos não são a oferta atual. A fonte do preço para a contratação deve ser o plano ativo no banco central.
 - Uma aplicação PHP compartilhada. **Um banco MySQL, um usuário MySQL e uma área de arquivos por hotel.** Não copiar o projeto para cada cliente nem misturar os dados operacionais em tabelas globais.
 - Interface em português do Brasil, responsiva, moderna e acolhedora. Identidade própria em azul-petróleo e laranja, logo aprovada com cachorro e casinha. Cada hotel pode usar a própria marca no site.
-- Há três relações comerciais distintas. A MultiMix Store vende a assinatura ao hotel. O hotel vende hospedagem ao tutor. O tutor cadastra os pets e solicita reservas. O próximo pagamento simulado é **da assinatura da plataforma**. Não cobrar o tutor nessa etapa.
+- Há três relações comerciais distintas. A MultiMix Store vende a assinatura ao hotel. O hotel vende hospedagem ao tutor. O tutor cadastra os pets e solicita reservas. O pagamento do checkout, demo ou Asaas, é **da assinatura da plataforma**. Não cobrar o tutor nessa etapa.
+- **Pagamento da assinatura pelo Asaas, com Pix e cartão de crédito no próprio site.** Dois modos, homologação (sandbox) e produção, com chaves separadas. O proprietário escolhe o modo no painel da central. **O sistema começa em homologação.**
 
 ## 2. Onde trabalhar e como retomar
 
@@ -87,6 +88,8 @@ O HotelPetMix passou do MySQL 8.4 dedicado para o MariaDB 10.4.32 do XAMPP, junt
 | Site do hotel fictício Quintal Feliz | [Site](http://127.0.0.1:8764/demo) · [Agenda](http://127.0.0.1:8764/demo#agenda) | `pages/hotel/index.php`, `site.css`, `calendar.js` |
 | Painel do hotel fictício | [Painel](http://127.0.0.1:8764/admin/demo) | `admin/pages/hotel/index.php`, `save.php`, `panel.js` e `panel.css` |
 | Área do tutor | [Tutor](http://127.0.0.1:8764/demo/tutor) | `pages/tutor/index.php`, `actions.php`, `pet.php`, `tutor.js` e `tutor.css` |
+| Contratação e pagamento | [Contratar](http://127.0.0.1:8764/contratar) | `pages/contratar/`, `config/asaas.php` (API e credenciais), `config/asaas_contratacao.php` (pedido, Pix, cartão, conclusão) |
+| Webhook do Asaas | `POST /asaas/webhook` (só no domínio central) | `pages/asaas/index.php` |
 
 - `index.php` é o roteador principal. `.htaccess` atende Apache. No servidor PHP local, o roteador externo define `$_GET['url']`. Arquivos de configuração e bancos não devem ser servidos publicamente.
 - `config/database.php` resolve o host, a conexão e o contexto administrativo. `config/hotel.php` carrega o site, horários, espécies, serviços, fotos, sessão e mídia do hotel. `config/availability.php` concentra consulta e reserva pública. `config/forms.php` reúne validação básica e upload. `config/api_security.php` é usado nos serviços administrativos antigos.
@@ -114,7 +117,8 @@ O banco `hotelpetmix` guarda a operação da plataforma. Definição em `databas
 | `planos` | Código, nome, mensalidade e disponibilidade comercial |
 | `assinaturas` | Hotel, plano, valor contratado, estado, início, próximo vencimento, fim e referência externa |
 | `pagamentos` | Assinatura, provedor, referência, valor, vencimento em `competencia`, confirmação e estorno |
-| `eventos_pagamento` | Base para deduplicar eventos externos por provedor e identificador. Ainda não existe gateway integrado |
+| `eventos_pagamento` | Deduplica eventos externos por provedor e identificador. Usado pelo simulado e pelo Asaas |
+| `contratacoes` | Pedido do checkout. Com Asaas, guarda forma (`pix`/`cartao`), `asaas_ambiente`, cliente, assinatura e cobrança no Asaas e o QR do Pix |
 | `historico_central` | Alterações manuais com o administrador responsável, ação, registro e data |
 
 Estados existentes que o checkout deve respeitar:
@@ -124,13 +128,25 @@ Estados existentes que o checkout deve respeitar:
 - Pagamento — `pendente`, `confirmado`, `recusado`, `estornado` ou `cancelado`. O par provedor e referência é único. A confirmação exige data.
 - O subdomínio tem de 1 a 63 caracteres, letras minúsculas ASCII, números e hífen interno. Não começar ou terminar com hífen. O SQL reserva `www`, `admin`, `api`, `mail`, `app`, `login` e `ftp`. O endereço fica bloqueado para edição na central após o cadastro.
 
+### Configurações da plataforma
+
+A etapa 004 de `database/migrate.php` aplica `database/configuracoes.sql` e cria a tabela central `configuracoes`. Executar a migração antes de publicar esta versão em outra instalação. Os valores iniciais vêm de `config/preferencias.php`. Cada grupo é salvo em JSON. Planos e pagamento demo continuam em `planos`.
+
+Acessar [Configurações](http://localhost/hotelpetmix/admin/central?secao=configuracoes). A interface fica em `admin/pages/central/configuracoes.php` e `campos_configuracoes.php`. As alterações passam por `preferencias.php`, autenticação, CSRF, transação e histórico da central.
+
+- Geral e Integrações controlam empresa, e-mail público, link HTTPS da loja e WhatsApp de suporte no rodapé. Contratar permanece no site.
+- Planos e preços permite criar e editar planos. Somente o código `completo` aparece na venda pública. Os demais planos ativos estão disponíveis ao cadastrar contratos manuais. Os preços dos contratos existentes são preservados.
+- Métodos de pagamento reúne o cartão do Asaas (ambiente em uso, situação das chaves e do token do webhook, botões de troca), o controle local do demo, o prazo de reserva do endereço e o provedor. O Asaas só cobra com **Provedor de pagamento = Asaas**. O ambiente fica no grupo `asaas` de `configuracoes`, separado do formulário de métodos. Assinaturas e inadimplência controla alertas e a indicação de revisão de acesso. Suspensão continua manual.
+- Segurança define o tempo máximo de inatividade da central. Manutenção e migrações permite pausar novas vendas e editar o aviso, sem bloquear hotéis e pedidos já pagos. Migrações continuam via CLI.
+- E-mails e notificações e Backups salvam preferências. Ainda é necessário implementar o envio e o agendamento de cópias. Não armazenar segredos na tabela de preferências.
+
 ### Operação atual
 
 - O primeiro administrador geral pode ser criado pela migração 002 ou pela central no servidor PHP local em `127.0.0.1:8764`, sem administrador prévio. Ambos os caminhos usam `config/primeiro_admin.php` para validar o cadastro e compartilhar o bloqueio que impede a criação simultânea de dois administradores. Não confundir com o primeiro administrador de cada hotel, criado pela fila nos pedidos simulados aprovados.
 - A central possui cadastro e edição de hotéis, filtros, suspensão e reativação, contratos, lançamentos manuais, relatórios mensais, CSV e histórico. Esta entrega ficou sem testes por orientação do proprietário.
 - A confirmação manual registra o recebimento, ativa a assinatura e avança o vencimento em um mês. Não cria o banco automaticamente. Hotéis pendentes com assinatura ativa aparecem como aguardando implantação. A central mostra a situação da fila automática e permite retomar falhas.
 - Cancelar contrato encerra cobranças pendentes e suspende um hotel ativo. A reativação exige banco já implantado, assinatura ativa, pagamento confirmado e vencimento em dia. Estorno manual não transfere dinheiro e não suspende automaticamente o hotel. Se for a última mensalidade, reabre o vencimento e marca atraso.
-- O faturamento exclui pagamentos simulados dos valores, gráficos, recorrência e CSV. O faturamento central soma recebimentos e deduz estornos nas respectivas datas, sem descontar custos ou taxas. A recorrência soma mensalidades de contratos ativos, inclusive vencidos ainda ativos. Relatório de caixa e recorrência têm significados diferentes. Não confundir com as diárias e despesas de cada hotel.
+- O faturamento exclui pagamentos `simulado` e `asaas-homologacao` dos valores, gráficos, recorrência e CSV. Os contratos aparecem como "· Teste". Só `asaas` (produção) e `manual` contam como receita. O faturamento central soma recebimentos e deduz estornos nas respectivas datas, sem descontar custos ou taxas. A recorrência soma mensalidades de contratos ativos, inclusive vencidos ainda ativos. Relatório de caixa e recorrência têm significados diferentes. Não confundir com as diárias e despesas de cada hotel.
 - O painel manual usa `provedor='manual'`. Não chamar diretamente ações administrativas de uma página pública. O histórico central exige um administrador real, por isso o checkout automático deve registrar eventos próprios sem fabricar um usuário administrativo.
 
 ## 5. Dados e regras de cada estabelecimento
@@ -182,13 +198,13 @@ O cadastro comercial manual continua diferente da contratação pelo site. Sem p
 
 O script atual lê SQL por separação de comandos e delimitadores. Preservar compatibilidade com os triggers e procedures ao mexer no modelo. O MySQL pode confirmar DDL implicitamente. Não tratar criação de bancos, usuários, arquivos e alterações centrais como se uma única transação pudesse desfazer tudo.
 
-## 7. Contratação pelo site — pagamento simulado local
+## 7. Contratação pelo site — pagamento demo local e Asaas
 
 ### Fluxo implementado
 
 1. Todos os botões Contratar da home levam a `/contratar`. O preço vem do plano completo ativo. O simulador opera em loopback pelo Apache em `localhost/hotelpetmix` e pelo servidor PHP em `127.0.0.1:8764`. O controle em Central → Pagamentos inicia ativo e registra alterações no histórico. A aprovação confere o modo novamente sob bloqueio do plano. O painel do hotel usa a porta 8764 também para compras iniciadas pelo Apache.
 2. `pages/contratar/index.php`, `checkout.php`, `checkout.js` e `style.css` controlam o formulário, a disponibilidade do subdomínio, revisão, pagamento e andamento. Dados solicitados incluem nome do hotel, responsável, CPF, telefone, e-mail e senha com confirmação. Apenas o hash da senha vai para o pedido.
-3. A tabela central `contratacoes` está em `database/schema.sql`. Para bases existentes, aplicar `database/contratacao.sql`, já aplicada neste ambiente. O pedido é vinculado à sessão. O endereço é reservado por 30 minutos. Pedidos não pagos expirados são removidos pelo processador. Recusa permite tentar de novo. Cancelamento libera o endereço.
+3. A tabela central `contratacoes` está em `database/schema.sql`. Para bases existentes, aplicar `database/contratacao.sql`, já aplicada neste ambiente. O pedido é vinculado à sessão. O prazo de reserva do endereço é configurável entre 5 e 120 minutos, com padrão de 30. Pedidos não pagos expirados são removidos pelo processador. Recusa permite tentar de novo. Cancelamento libera o endereço.
 4. Aprovação simulada grava em transação hotel pendente, assinatura ativa, primeiro pagamento confirmado com provedor `simulado`, evento único e pedido pago. A sessão, o ID do pedido, o bloqueio de linha e as referências únicas protegem contra duplicidade. Não há cartão, transação bancária, renovação automática ou gateway real.
 5. `database/ativar_pedidos.php` é um processo PHP CLI contínuo iniciado pelo `iniciar.cmd` do runtime. Reutiliza `database/provisionar.php`. Verifica a fila, cria o banco e a conta técnica, conecta com ela, inclui o administrador local e limpa o hash temporário ao concluir. Falhas têm novas tentativas, depois podem ser retomadas na tela do pedido ou na central sem cobrar de novo. Se o pedido ficar pendente, conferir se o processo está rodando e se o runtime instalado foi atualizado. Não disponibilizar o arquivo administrativo como endpoint.
 6. O acesso local usa `http://127.0.0.1:8764/h/<subdominio>/`, com `admin` e `tutor` abaixo dessa raiz. O roteador local define o hotel e separa os cookies de sessão por caminho e nome. O administrador entra por `admin/pages/login/hotel.php` com o e-mail e a senha escolhidos. O painel orienta a configurar vagas, diárias, horários e personalizar o site. O site em rascunho exibe uma página de preparação para visitantes. Não usar `/admin/demo` para acessar uma contratação.
@@ -201,6 +217,23 @@ O script atual lê SQL por separação de comandos e delimitadores. Preservar co
 - Em **Pagamentos → Pagamento demo**, o administrador pode ativar, desativar e abrir a [contratação](http://localhost/hotelpetmix/contratar). A função `pagamentoDemoLocal()` em `config/database.php` limita a simulação ao acesso local. Desativar impede novas aprovações e preserva o acesso a pedidos já pagos. Nenhum valor é cobrado. Os hotéis gerados persistem até a remoção explícita.
 - Verificação em 16/12/2026 por HTTP com dados fictícios. O cadastro passou pela revisão, a aprovação gravou o pagamento como confirmado com provedor `simulado`, a fila concluiu o pedido e o login do hotel chegou a `/admin/inicio`. O hotel temporário e seus recursos foram removidos. Ainda falta conferir visualmente o controle de ativação e testar a desativação com um pedido aberto.
 
+### Pagamento Asaas — homologação e produção
+
+Implementado em 16/12/2026. Substitui o demo no checkout quando o Asaas está disponível: chave do ambiente ativo válida, provedor Asaas e contratações não pausadas.
+
+- **Credenciais.** Ficam somente em `hotelpetmix-runtime/secrets/asaas.json`, fora do Git e do banco, no formato do modelo `database/runtime/asaas.exemplo.json`. Também podem vir de `HOTELPETMIX_ASAAS_{HOMOLOGACAO|PRODUCAO}_KEY` e `..._WEBHOOK_TOKEN`. Uma chave com o prefixo do outro ambiente (`$aact_hmlg_` ou `$aact_prod_`) é recusada. O painel mostra apenas se a chave e o token existem, nunca os valores.
+- **Ambiente.** `asaasAmbienteAtivo()` devolve `homologacao`, salvo se a central gravar `producao`. Ativar a produção exige a chave de produção e uma confirmação. Voltar para homologação é sempre permitido. Cada troca vai para o histórico. Cada pedido guarda `asaas_ambiente` e termina no ambiente em que começou.
+- **Provedores.** `asaas-homologacao` (fora do faturamento) e `asaas` (produção, receita real).
+- **Fluxo.** Cada pedido vira um cliente e uma assinatura mensal (`cycle MONTHLY`) no Asaas, com `externalReference=contratacao-<id>`.
+  - **Cartão:** cobra na hora. Aprovado, cria hotel, assinatura e pagamento na mesma transação e a fila implanta o banco. Recusado, cancela a assinatura e mostra o motivo. Os dados do cartão só passam pelo servidor a caminho do Asaas e não são gravados nem registrados em log. Por isso o HTTPS é obrigatório em produção.
+  - **Pix:** gera o QR e o "copia e cola", reserva o endereço por 24 horas e consulta o Asaas pela página a cada 4 segundos, no máximo. Por isso funciona sem webhook no ambiente local.
+- **Troca, edição e cancelamento.** Trocar a forma, editar os dados ou cancelar consulta a cobrança antes. Se já estiver paga, conclui. Se não, cancela a assinatura no Asaas.
+- **Webhook.** `pages/asaas/index.php` aceita apenas POST no domínio central. O token recebido (`asaas-access-token`) define o ambiente. O webhook consulta a cobrança no Asaas antes de liberar algo e deduplica por `eventos_pagamento`. Trata `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` (primeira mensalidade ou renovação, que avança `proximo_vencimento`), `PAYMENT_OVERDUE` (marca a assinatura como `atrasada`, sem suspender) e `PAYMENT_REFUNDED` (marca o pagamento como `estornado`). Configurar `https://hotelpetmix.com.br/asaas/webhook` nas duas contas, cada uma com o próprio token, de 16 ou mais caracteres.
+- **Fila.** `ativar_pedidos.php` não apaga pedido vencido com cobrança no Asaas sem antes consultar a cobrança. Se estiver paga, conclui. Se não, cancela a assinatura. A consulta roda no máximo uma vez por minuto. Reiniciar o `iniciar.cmd` após atualizar o código.
+- **No Windows**, o PHP local não tem lista de autoridades certificadoras. O cliente usa `CURLSSLOPT_NATIVE_CA` sem desligar a verificação.
+- **Migração 005.** `database/asaas.sql` adiciona as colunas do Asaas em `contratacoes`. Já aplicada neste ambiente local. Falta aplicar na produção.
+- **Verificado:** a conexão com o sandbox (chave inválida mostra uma mensagem genérica ao cliente), as máscaras e validações do cartão, a autenticação do webhook (token errado, evento ignorado, corpo inválido), a leitura das credenciais por ambiente e o padrão em homologação. **Pendente:** um Pix e um cartão aprovados com chave real de sandbox, a renovação e o estorno pelo webhook com URL pública e a conferência visual do cartão na central.
+
 ### Critérios para o proprietário validar
 
 - [ ] Os botões de contratação levam ao checkout e mostram o preço correto.
@@ -212,10 +245,13 @@ O script atual lê SQL por separação de comandos e delimitadores. Preservar co
 - [ ] Dois hotéis recém-criados não compartilham usuários, sessões, tutores, pets, reservas, arquivos ou financeiro.
 - [ ] A central mostra cliente, contrato, pagamento fictício identificado e situação real da implantação.
 - [ ] O fluxo funciona no celular e no desktop, do cadastro até o painel, sem cobrar dinheiro real.
+- [ ] Em homologação, Pix e cartão de teste do sandbox criam o hotel. O pagamento aparece como "Teste" e fica fora do faturamento.
+- [ ] A central mostra homologação em uso, bloqueia a produção sem chave e pede confirmação ao ativá-la.
+- [ ] Trocar de Pix para cartão, editar os dados ou cancelar não deixa cobrança aberta no Asaas.
 
 ## 8. Pendências posteriores e cuidados de manutenção
 
-- Gateway real, confirmação por evento autenticado, renovação recorrente, inadimplência e política de suspensão automática. Preservar o simulador apenas no desenvolvimento.
+- Asaas: testar com chave de sandbox, publicar com HTTPS, cadastrar o webhook nas duas contas, aplicar a migração 005 na produção e só então ativar a produção na central. Ainda faltam a política de suspensão automática por atraso, a troca de cartão pelo hotel e o cancelamento da assinatura no Asaas quando o contrato é cancelado na central. Preservar o simulador apenas no desenvolvimento.
 - Recuperação de senha, notificações e boas-vindas por e-mail, possíveis integrações com WhatsApp, termos de uso, privacidade, gestão de backups e revisão antes de publicar.
 - Melhorias cogitadas para os hotéis incluem relatórios de ocupação e financeiro, histórico detalhado por pet, vacinação e medicamentos. Não assumir que já estão prontas ou que fazem parte do checkout.
 - O projeto contém `database/testar.php` para verificações locais com bancos temporários, `database/migrate.php` para instalação inicial incluindo a demonstração e `database/provisionar.php` para implantação. Esses scripts alteram o ambiente. Não tratá-los como consultas de leitura nem executar novamente a demo sobre um banco existente.

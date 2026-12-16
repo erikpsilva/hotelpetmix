@@ -1,0 +1,10 @@
+{
+  "homologacao": {
+    "api_key": "",
+    "webhook_token": ""
+  },
+  "producao": {
+    "api_key": "",
+    "webhook_token": ""
+  }
+}
