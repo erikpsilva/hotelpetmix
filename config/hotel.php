@@ -37,7 +37,8 @@ if (!$panel && !$site['publicado']) {
     validateHotelSession();
     if (!$demo && empty($_SESSION['usuario'])) {
         http_response_code(404);
-        exit('Página em preparação.');
+        echo '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Em preparação</title><link rel="stylesheet" href="'.esc(BASE_URL).'/pages/contratar/style.css"><div class="login"><h1>'.esc($site['titulo']).'</h1><p>Estamos preparando nossa página de hospedagens. Volte em breve.</p><a href="'.esc(ADMIN_BASE_URL).'">Acesso do estabelecimento →</a></div></html>';
+        exit;
     }
     $preview=true;
 }

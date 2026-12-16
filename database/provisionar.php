@@ -35,7 +35,17 @@ function provisionar(PDO $db, int $hotelId, string $secrets): void
         if (!$hotel) {
             throw new RuntimeException('Hotel sem assinatura ativa e pagamento confirmado.');
         }
-        if ($hotel['estado'] === 'ativo') {
+        $ownerQuery=$db->prepare("SELECT c.id,c.responsavel,c.email,c.cpf,c.senha_hash
+            FROM contratacoes c JOIN pagamentos p ON p.id=c.pagamento_id
+            JOIN assinaturas a ON a.id=p.assinatura_id
+            WHERE c.hotel_id=? AND a.hotel_id=c.hotel_id AND a.estado='ativa' AND p.estado='confirmado'
+            AND p.valor=c.valor AND p.provedor='simulado' AND c.estado IN ('paga','falha')");
+        $ownerQuery->execute([$hotelId]);
+        $owner=$ownerQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$owner && $db->query("SELECT id FROM contratacoes WHERE hotel_id=$hotelId AND estado<>'pronta'")->fetchColumn()) {
+            throw new RuntimeException('Pagamento da contratação indisponível.');
+        }
+        if (!$owner && $hotel['estado'] === 'ativo') {
             return;
         }
         $key = $hotel['chave_banco'] ?? bin2hex(random_bytes(16));
@@ -64,15 +74,41 @@ function provisionar(PDO $db, int $hotelId, string $secrets): void
                 $db->exec("GRANT INSERT,UPDATE,DELETE ON $name.`$table` TO '$user'@'localhost'");
             }
         }
+        if ($owner) {
+            $tenant = new PDO("mysql:host=127.0.0.1;port=3307;dbname=$name;charset=utf8mb4", $user, $password,
+                [PDO::ATTR_EMULATE_PREPARES=>false]);
+            $existing=$tenant->prepare('SELECT cpf,nivel_acesso FROM admin_usuarios WHERE email=?');
+            $existing->execute([$owner['email']]);
+            $admin=$existing->fetch(PDO::FETCH_ASSOC);
+            if (!$admin) {
+                $tenant->prepare("INSERT INTO admin_usuarios(nome_completo,email,cpf,senha,nivel_acesso) VALUES(?,?,?,?,'admin')")
+                    ->execute([$owner['responsavel'],$owner['email'],$owner['cpf'],$owner['senha_hash']]);
+            } elseif ($admin['cpf']!==$owner['cpf'] || $admin['nivel_acesso']!=='admin') {
+                throw new RuntimeException('Conflito no primeiro administrador.');
+            }
+        }
+        $db->beginTransaction();
+        if ($owner) {
+            $complete=$db->prepare("UPDATE hotelpetmix.contratacoes c
+                JOIN hotelpetmix.pagamentos p ON p.id=c.pagamento_id
+                JOIN hotelpetmix.assinaturas a ON a.id=p.assinatura_id
+                SET c.estado='pronta',c.senha_hash=NULL,c.proxima_tentativa=NULL
+                WHERE c.id=? AND c.hotel_id=a.hotel_id AND p.estado='confirmado' AND a.estado='ativa'
+                AND p.valor=c.valor AND c.estado IN ('paga','falha')");
+            $complete->execute([$owner['id']]);
+            if (!$complete->rowCount()) throw new RuntimeException('Contrato alterado.');
+        }
         $activate = $db->prepare("UPDATE hotelpetmix.hoteis h SET estado='ativo', ativado_em=NOW()
             WHERE h.id=? AND h.estado='pendente' AND EXISTS (
                 SELECT 1 FROM hotelpetmix.assinaturas a JOIN hotelpetmix.pagamentos p ON p.assinatura_id=a.id
                 WHERE a.hotel_id=h.id AND a.estado='ativa' AND p.estado='confirmado' AND p.valor=a.valor_mensal)");
         $activate->execute([$hotelId]);
-        if (!$activate->rowCount()) {
+        if (!$activate->rowCount() && $hotel['estado'] !== 'ativo') {
             throw new RuntimeException('A situação do contrato mudou durante a ativação.');
         }
+        $db->commit();
     } finally {
+        if ($db->inTransaction()) $db->rollBack();
         $db->exec('USE hotelpetmix');
         $db->query("SELECT RELEASE_LOCK('$lock')")->fetchColumn();
     }

@@ -87,11 +87,18 @@ function saveCentral(string $action): string
             } else {
                 $slug=strtolower(requiredField('subdominio'));
                 ensure(preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/D',$slug)===1,'Use letras sem acentos, números e hífen no endereço.');
+                ensure(!firstRow("SELECT id FROM contratacoes WHERE subdominio=? AND expira>NOW() FOR UPDATE",[$slug]),'Endereço reservado em uma contratação.');
                 queryCentral('INSERT INTO hoteis(nome,responsavel,email,telefone,documento,subdominio) VALUES (?,?,?,?,?,?)',[...$values,$slug]);
                 $id=(int)$db->lastInsertId();
             }
             recordAction($action,$id,'Cadastro de '.field('nome'));
             return 'Hotel salvo.';
+        case 'retomar':
+            $retry=queryCentral("UPDATE contratacoes SET estado='paga',proxima_tentativa=NOW(),tentativas=0
+                WHERE hotel_id=? AND estado='falha'",[$id]);
+            ensure($retry->rowCount()===1,'Esta ativação já foi retomada ou está indisponível.');
+            recordAction($action,$id,'Nova tentativa de implantação');
+            return 'Ativação reenviada à fila.';
         case 'acesso':
             $hotel=firstRow('SELECT * FROM hoteis WHERE id=? FOR UPDATE',[$id]);
             $next=field('estado');

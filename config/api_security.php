@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/database.php';
 $slug = hotelSubdomain();
-$ALLOWED_ORIGINS = $slug !== null ? ["https://$slug.hotelpetmix.com.br"] : [
+$ALLOWED_ORIGINS = $slug !== null ? [defined('LOCAL_HOTEL') ? 'http://127.0.0.1:8764' : "https://$slug.hotelpetmix.com.br"] : [
     'https://admin.hotelpetmix.com.br',
     'http://localhost',
     'http://localhost:3000',

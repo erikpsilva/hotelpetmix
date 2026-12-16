@@ -63,16 +63,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
 }
 if ($admin) {
-    $hotels=queryCentral("SELECT h.id,h.nome,h.responsavel,h.subdominio,h.email,h.telefone,h.documento,h.estado,a.id contrato,a.estado assinatura FROM hoteis h LEFT JOIN assinaturas a ON a.hotel_id=h.id AND a.estado<>'cancelada' ORDER BY h.nome")->fetchAll();
-    $contracts=queryCentral("SELECT a.*,h.nome,p.nome plano FROM assinaturas a JOIN hoteis h ON h.id=a.hotel_id JOIN planos p ON p.id=a.plano_id ORDER BY a.estado='cancelada',a.proximo_vencimento")->fetchAll();
+    $hotels=queryCentral("SELECT h.id,h.nome,h.responsavel,h.subdominio,h.email,h.telefone,h.documento,h.estado,a.id contrato,a.estado assinatura,c.estado implantacao FROM hoteis h LEFT JOIN contratacoes c ON c.hotel_id=h.id LEFT JOIN assinaturas a ON a.hotel_id=h.id AND a.estado<>'cancelada' ORDER BY h.nome")->fetchAll();
+    $contracts=queryCentral("SELECT a.*,h.nome,p.nome plano, EXISTS(SELECT 1 FROM pagamentos pg WHERE pg.assinatura_id=a.id AND pg.provedor='simulado') simulado FROM assinaturas a JOIN hoteis h ON h.id=a.hotel_id JOIN planos p ON p.id=a.plano_id ORDER BY a.estado='cancelada',a.proximo_vencimento")->fetchAll();
     $payments=queryCentral("SELECT p.*,a.hotel_id,h.nome FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id ORDER BY p.id DESC")->fetchAll();
     $cash=queryCentral("SELECT data_mov,nome,referencia,tipo,valor FROM (
         SELECT confirmado_em data_mov,h.nome,p.referencia,'Recebimento' tipo,p.valor
         FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id
-        WHERE p.estado IN ('confirmado','estornado') AND confirmado_em>=? AND confirmado_em<?
+        WHERE p.provedor<>'simulado' AND p.estado IN ('confirmado','estornado') AND confirmado_em>=? AND confirmado_em<?
         UNION ALL SELECT estornado_em,h.nome,p.referencia,'Estorno',-p.valor
         FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id
-        WHERE p.estado='estornado' AND estornado_em>=? AND estornado_em<?
+        WHERE p.provedor<>'simulado' AND p.estado='estornado' AND estornado_em>=? AND estornado_em<?
         ) movimentos ORDER BY data_mov DESC",[$start,$end,$start,$end])->fetchAll();
     if ($page==='faturamento' && isset($_GET['csv'])) {
         header('Content-Type: text/csv; charset=utf-8');

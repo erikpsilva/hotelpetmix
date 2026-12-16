@@ -1,0 +1,113 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('ROOT')) exit;
+
+function checkoutQuery(string $sql, array $params=[]): PDOStatement
+{
+    global $db;
+    $query=$db->prepare($sql);
+    $query->execute($params);
+    return $query;
+}
+
+function validSlug(string $slug): bool
+{
+    return preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/D',$slug)===1
+        && !in_array($slug,['www','admin','api','mail','app','login','ftp'],true);
+}
+
+function freeSlug(string $slug): bool
+{
+    global $sessionKey;
+    return validSlug($slug) && !checkoutQuery(
+        "SELECT id FROM hoteis WHERE subdominio=?
+        UNION ALL SELECT id FROM contratacoes WHERE subdominio=? AND sessao<>?
+        AND (hotel_id IS NOT NULL OR expira>NOW()) LIMIT 1",[$slug,$slug,$sessionKey]
+    )->fetchColumn();
+}
+
+function validCpf(string $cpf): bool
+{
+    if (strlen($cpf)!==11 || count(array_unique(str_split($cpf)))===1) return false;
+    for ($i=9;$i<=10;$i++) {
+        $sum=0;
+        for ($j=0;$j<$i;$j++) $sum+=(int)$cpf[$j]*($i+1-$j);
+        if ((($sum*10)%11)%10!==(int)$cpf[$i]) return false;
+    }
+    return true;
+}
+
+function holdAddress(array $plan, ?array $order): void
+{
+    global $sessionKey;
+    ensure(!$order || !$order['hotel_id'],'Este pedido já foi pago.');
+    $slug=strtolower(field('subdominio'));
+    $cpf=preg_replace('/\D/','',field('cpf'));
+    $phone=preg_replace('/\D/','',field('telefone'));
+    $email=mb_strtolower(field('email'));
+    ensure(mb_strlen(field('hotel'))>=2 && mb_strlen(field('responsavel'))>=2,'Informe o hotel e o responsável.');
+    ensure(validCpf($cpf),'Confira os dígitos do CPF do responsável.');
+    ensure(strlen($phone)>=10 && strlen($phone)<=15,'Informe o telefone com DDD.');
+    ensure((bool)filter_var($email,FILTER_VALIDATE_EMAIL),'Informe um e-mail válido.');
+    ensure(validSlug($slug),'Escolha outro endereço. Use letras sem acento, números e hífens internos.');
+    ensure(freeSlug($slug),'Endereço já reservado. Tente acrescentar o nome da sua cidade.');
+    $password=field('senha');
+    ensure(strlen($password)>=12 && strlen($password)<=72 && $password===field('confirmacao'),
+        'As senhas devem ser iguais e ter entre 12 e 72 bytes.');
+    $values=[$slug,field('hotel'),field('responsavel'),$email,$phone,$cpf,password_hash($password,PASSWORD_DEFAULT),$plan['id'],$plan['mensalidade'],$sessionKey];
+    $set="subdominio=?,hotel=?,responsavel=?,email=?,telefone=?,cpf=?,senha_hash=?,plano_id=?,valor=?,estado='aguardando',expira=NOW()+INTERVAL 30 MINUTE";
+    if ($order) checkoutQuery("UPDATE contratacoes SET $set WHERE sessao=? AND hotel_id IS NULL",$values);
+    else checkoutQuery("INSERT INTO contratacoes SET $set,sessao=?",$values);
+}
+
+function approveSimulation(array $order): void
+{
+    global $db;
+    $plan=checkoutQuery("SELECT mensalidade FROM planos WHERE id=? AND ativo=1 AND codigo='completo' FOR UPDATE",[$order['plano_id']])->fetchColumn();
+    ensure($plan===$order['valor'],'O plano mudou. Volte aos dados e revise o preço.');
+    ensure(freeSlug($order['subdominio']),'Endereço indisponível. Volte e escolha outro.');
+    checkoutQuery('INSERT INTO hoteis(nome,subdominio,responsavel,email,telefone,documento) VALUES (?,?,?,?,?,?)',
+        [$order['hotel'],$order['subdominio'],$order['responsavel'],$order['email'],$order['telefone'],$order['cpf']]);
+    $hotelId=$db->lastInsertId();
+    $ref='simulado-'.$order['id'];
+    checkoutQuery("INSERT INTO assinaturas(hotel_id,plano_id,valor_mensal,estado,inicio,proximo_vencimento,referencia_externa)
+        VALUES (?,?,?,'ativa',CURDATE(),DATE_ADD(CURDATE(), INTERVAL 1 MONTH),?)",
+        [$hotelId,$order['plano_id'],$plan,$ref]);
+    $contract=$db->lastInsertId();
+    checkoutQuery("INSERT INTO pagamentos(assinatura_id,provedor,referencia,valor,competencia,estado,confirmado_em)
+        VALUES (?,'simulado',?,?,CURDATE(),'confirmado',NOW())",[$contract,$ref,$plan]);
+    $payment=$db->lastInsertId();
+    checkoutQuery("INSERT INTO eventos_pagamento(pagamento_id,provedor,evento_externo,processado_em) VALUES (?,'simulado',?,NOW())",[$payment,$ref]);
+    checkoutQuery("UPDATE contratacoes SET estado='paga',hotel_id=?,pagamento_id=?,proxima_tentativa=NOW() WHERE id=?",
+        [$hotelId,$payment,$order['id']]);
+}
+
+function handleCheckout(string $action): void
+{
+    global $db,$sessionKey,$plan,$csrf;
+    ensure(hash_equals($csrf,field('csrf')),'Sessão expirada. Atualize a página.');
+    $db->beginTransaction();
+    $order=checkoutQuery('SELECT *, expira<=NOW() vencido FROM contratacoes WHERE sessao=? FOR UPDATE',[$sessionKey])->fetch()?:null;
+    if ($action==='dados') {
+        ensure(!$order || (int)field('pedido')===$order['id'],'Atualize a página para retomar o pedido.');
+        ensure((bool)$plan,'Plano indisponível.');
+        holdAddress($plan,$order);
+    } else {
+        ensure($order && $order['id']===(int)field('pedido'),'Pedido expirado. Comece novamente.');
+        if (!$order['hotel_id']) {
+            ensure(!$order['vencido'],'O prazo para pagamento terminou. Revise seus dados.');
+            if ($action==='aprovar') approveSimulation($order);
+            elseif ($action==='recusar') checkoutQuery("UPDATE contratacoes SET estado='recusada' WHERE id=?",[$order['id']]);
+            elseif ($action==='cancelar') checkoutQuery('DELETE FROM contratacoes WHERE id=?',[$order['id']]);
+            else throw new DomainException('Operação inválida.');
+        } elseif ($action==='retomar' && $order['estado']==='falha') {
+            checkoutQuery("UPDATE contratacoes SET estado='paga',proxima_tentativa=NOW(),tentativas=0 WHERE id=?",[$order['id']]);
+        } elseif ($action==='novo' && $order['estado']==='pronta') {
+            unset($_SESSION['checkout']);
+        }
+    }
+    $db->commit();
+    header('Location: '.BASE_URL.'/contratar',true,303);
+    exit;
+}

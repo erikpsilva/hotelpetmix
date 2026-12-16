@@ -9,7 +9,9 @@ define('ROOT', __DIR__);
 
 require_once ROOT . '/config/database.php';
 $subdomain = hotelSubdomain();
-if ($subdomain !== null || $_SERVER['HTTP_HOST'] === 'admin.hotelpetmix.com.br') {
+if (defined('LOCAL_HOTEL')) {
+    define('BASE_URL', 'http://127.0.0.1:8764/h/'.LOCAL_HOTEL);
+} elseif ($subdomain !== null || $_SERVER['HTTP_HOST'] === 'admin.hotelpetmix.com.br') {
     define('BASE_URL', 'https://' . $_SERVER['HTTP_HOST']);
 } elseif (PHP_SAPI === 'cli-server') {
     define('BASE_URL', 'http://127.0.0.1:8764');
@@ -32,6 +34,10 @@ $demo = PHP_SAPI === 'cli-server' && $_SERVER['REMOTE_ADDR'] === '127.0.0.1'
     && in_array($_SERVER['REQUEST_URI'] ? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '', ['/demo','/demo/tutor','/admin/demo'], true);
 $tutorPage = ($demo && ($route[1] ?? '') === 'tutor') || ($subdomain !== null && $mainRoute === 'tutor');
 $panel = $mainRoute === 'admin';
+if ($subdomain!==null && $panel && in_array($route[1]??'', ['', 'login'],true)) {
+    require ROOT.'/admin/pages/login/hotel.php';
+    exit;
+}
 if ($demo || $tutorPage || ($subdomain !== null && ($mainRoute === 'inicio' || ($panel && ($route[1] ?? '') === 'inicio')))) {
     require ROOT . '/config/hotel.php';
     if ($tutorPage) { require ROOT . '/pages/tutor/index.php'; exit; }

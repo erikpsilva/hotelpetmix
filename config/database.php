@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 function hotelSubdomain(): ?string
 {
+    if (PHP_SAPI === 'cli-server' && defined('LOCAL_HOTEL')) return LOCAL_HOTEL;
     $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
     if (in_array($host, ['hotelpetmix.com.br', 'www.hotelpetmix.com.br', 'admin.hotelpetmix.com.br',
         'localhost', 'localhost:3000', '127.0.0.1:8764'], true) || PHP_SAPI === 'cli' && !$host) {

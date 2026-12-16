@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-$contact = 'https://wa.me/5511942307240?text=' . rawurlencode(
-    'Olá, MultiMix Store! Quero contratar o HotelPetMix por R$ 29,90 por mês. Como faço para começar?'
-);
+$plan=getDbConnection()->query("SELECT mensalidade FROM planos WHERE codigo='completo' AND ativo=1")->fetchColumn();
+$price=$plan===false?'Plano indisponível':'R$ '.number_format((float)$plan,2,',','.');
+$checkout=BASE_URL.'/contratar';
 $features = [
     ['calendar-days', 'Agenda e disponibilidade', 'Defina horários por dia da semana, inclusive plantões de 24 horas. A agenda mostra as vagas de cada espécie no período escolhido.'],
     ['tags', 'Vagas e diárias', 'Escolha os animais que você recebe, limite as vagas por espécie e defina o valor da diária para cada tipo de pet.'],
@@ -19,7 +19,7 @@ $features = [
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HotelPetMix | Sistema de gestão para hotéis de pets</title>
-    <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel por R$ 29,90 por mês.">
+    <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel por <?=$price?> por mês.">
     <link rel="stylesheet" href="./assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="./styles/style.min.css?v=<?= filemtime(ROOT . '/styles/style.min.css') ?>">
     <script defer src="./pages/inicio/home.js"></script>
@@ -34,7 +34,7 @@ $features = [
             <a href="#plano">Plano e preço</a>
             <a href="#duvidas">Dúvidas</a>
         </nav>
-        <a class="btn" href="#plano">Contratar agora <i class="fa-solid fa-arrow-right"></i></a>
+        <a class="btn" href="<?=$checkout?>">Contratar agora <i class="fa-solid fa-arrow-right"></i></a>
         <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><i class="fa-solid fa-bars"></i></button>
     </div>
 </header>
@@ -44,9 +44,9 @@ $features = [
             <span class="label"><i class="fa-solid fa-paw"></i> Gestão para hotéis de pets</span>
             <h1>Seu hotel pet<br>mais <em>organizado.</em></h1>
             <p>Controle reservas, vagas e diárias, conheça cada pet e tenha um site com a sua marca. Tudo em um só lugar.</p>
-            <div class="price">Por apenas <strong>R$ 29,90</strong> /mês</div>
+            <div class="price">Por apenas <strong><?=$price?></strong> /mês</div>
             <div class="actions">
-                <a class="btn" href="#plano">Contrate a plataforma <i class="fa-solid fa-arrow-right"></i></a>
+                <a class="btn" href="<?=$checkout?>">Contrate a plataforma <i class="fa-solid fa-arrow-right"></i></a>
                 <a href="#agenda"><i class="fa-regular fa-circle-play"></i> Ver como funciona</a>
             </div>
         </div>
@@ -109,10 +109,10 @@ $features = [
             </div>
             <div class="offer">
                 <h3>HotelPetMix completo</h3>
-                <div class="price"><strong>R$ 29,90</strong> /mês</div>
+                <div class="price"><strong><?=$price?></strong> /mês</div>
                 <p>Site personalizado, agenda, reservas online e gestão de tutores e pets.</p>
-                <a class="btn" href="<?= htmlspecialchars($contact) ?>"><i class="fa-brands fa-whatsapp"></i> Contrate a plataforma</a>
-                <small>Inicie a contratação pelo WhatsApp da MultiMix Store.</small>
+                <a class="btn" href="<?=$checkout?>"><i class="fa-solid fa-arrow-right"></i> Contrate a plataforma</a>
+                <small>Cadastre seu hotel e escolha seu endereço aqui mesmo.</small>
             </div>
         </div>
     </section>

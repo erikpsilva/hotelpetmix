@@ -1,0 +1,33 @@
+const slug=document.querySelector('[name=subdominio]');
+if(slug){
+ const name=document.querySelector('[name=hotel]');
+ const message=document.querySelector('#available');
+ let manual=!!slug.value, timer;
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,63);
+ function check(){
+  clearTimeout(timer);
+  const value=slug.value;
+  message.textContent=value?'Consultando endereço…':'Digite um endereço.';
+  if(!value)return;
+  timer=setTimeout(async()=>{
+   try{
+    const r=await fetch(location.pathname+'?verificar='+encodeURIComponent(value));
+    const data=await r.json();
+    if(value===slug.value)message.textContent=data.livre?'✓ Endereço disponível':'Endereço inválido ou ocupado. Experimente acrescentar sua cidade.';
+   }catch{message.textContent='Vamos conferir o endereço ao continuar.'}
+  },320);
+ }
+ name.oninput=()=>{if(!manual){slug.value=normalize(name.value);check()}};
+ slug.oninput=()=>{slug.value=normalize(slug.value);manual=!!slug.value;check()};
+ if(slug.value)check();
+}
+if(document.querySelector('#waiting')){
+ async function poll(){
+  try{
+   const response=await fetch(location.pathname+'?status=1',{cache:'no-store'});
+   if(!(await response.json()).pendente){location.replace(location.pathname);return}
+  }catch{}
+  setTimeout(poll,3000);
+ }
+ setTimeout(poll,1800);
+}

@@ -2,7 +2,9 @@
 
 Atualização em 16/12/2026 · Documento de continuidade para quem for trabalhar no projeto.
 
-**Próximo pedido do proprietário** — criar a contratação pelo site do HotelPetMix. A pessoa cadastra o hotel, escolhe o subdomínio, simula o pagamento e recebe automaticamente a estrutura do estabelecimento e o acesso ao painel. **Por enquanto o pagamento é fictício.** O roteiro de implementação e os critérios de conclusão estão na seção 7. O checkout ainda não existe.
+**Regra do proprietário — Contratar abre o fluxo no próprio site.** Nunca encaminhar a venda da plataforma para o WhatsApp. O WhatsApp cadastrado pelo estabelecimento continua sendo um contato opcional para tutores.
+
+A contratação local com pagamento fictício foi implementada depois do commit `ced61c9`. O proprietário fará a validação. A seção 7 descreve as decisões da implementação e o roteiro de aceite. Gateway real, publicação e DNS ainda não foram configurados.
 
 ## 1. Produto e decisões do proprietário
 
@@ -36,7 +38,7 @@ git status -sb
 git log -1 --oneline
 ```
 
-Na data desta memória o último commit local era `6721437`. A área do tutor, a central administrativa, ajustes SQL e integrações estavam no diretório de trabalho, inclusive arquivos ainda não rastreados. **Um clone apenas desse commit não recupera essas entregas.** Verificar Git e arquivos atuais antes de concluir que algo existe ou está faltando. Preservar as alterações locais. Não publicar, enviar ao GitHub ou implantar em produção sem solicitação.
+O commit `ced61c9` contém a área do tutor, a central e a memória anterior. Conferir o Git local e remoto antes de continuar. Preservar alterações locais e não publicar, enviar ao GitHub ou implantar em produção sem solicitação.
 
 O proprietário informou que fará os testes. Não executar baterias de testes ou criar dados de teste por rotina enquanto essa orientação estiver em vigor. Registrar honestamente o que foi implementado, o que foi verificado e o que falta validar. Nunca cadastrar credenciais de demonstração ou colocar dados reais de clientes no repositório.
 
@@ -63,7 +65,7 @@ O proprietário informou que fará os testes. Não executar baterias de testes o
 - `config/database.php` resolve o host, a conexão e o contexto administrativo. `config/hotel.php` carrega o site, horários, espécies, serviços, fotos, sessão e mídia do hotel. `config/availability.php` concentra consulta e reserva pública. `config/forms.php` reúne validação básica e upload. `config/api_security.php` é usado nos serviços administrativos antigos.
 - A raiz do domínio, `www` e `admin` são centrais. `admin.hotelpetmix.com.br` está previsto para a administração geral. No domínio central, `/admin`, `/admin/login`, `/admin/inicio` e `/admin/central` chegam à central. Em um subdomínio de hotel, `/` é o site, `/tutor` é a área do tutor, `/admin` abre login e `/admin/inicio` abre o painel autenticado.
 - A demonstração usa `hpmdemo`, dados fictícios e rotas especiais só no servidor local em loopback. `/admin/demo` permite edição sem login. Nunca reutilizar esse acesso para hotéis contratados ou expor a demonstração administrativa em produção.
-- A home comercial tem preço, benefícios, FAQ e uma agenda ilustrativa com números fixos. Seu botão final de contratação hoje abre o WhatsApp da MultiMix Store. A agenda do site do estabelecimento consulta dados reais do banco correspondente.
+- A home comercial tem preço, benefícios, FAQ e uma agenda ilustrativa com números fixos. Todos os botões de contratação levam a [Contratar](http://127.0.0.1:8764/contratar). A agenda do site do estabelecimento consulta dados reais do banco correspondente.
 - Logo e imagens em `images/logo.png`, `admin/images/logo.png`, `images/hospedes.png` e `images/quintal.png`.
 
 ## 4. Regras da plataforma e da central
@@ -91,11 +93,11 @@ Estados existentes que o checkout deve respeitar:
 
 ### Operação atual
 
-- Primeiro administrador geral criado na própria central somente no servidor PHP local em `127.0.0.1:8764`, sem administrador prévio. Usa CPF, nome, e-mail e senha. Não confundir com o primeiro administrador de cada hotel, ainda pendente.
+- Primeiro administrador geral criado na própria central somente no servidor PHP local em `127.0.0.1:8764`, sem administrador prévio. Usa CPF, nome, e-mail e senha. Não confundir com o primeiro administrador de cada hotel, criado pela fila nos pedidos simulados aprovados.
 - A central possui cadastro e edição de hotéis, filtros, suspensão e reativação, contratos, lançamentos manuais, relatórios mensais, CSV e histórico. Esta entrega ficou sem testes por orientação do proprietário.
-- A confirmação manual registra o recebimento, ativa a assinatura e avança o vencimento em um mês. Não cria o banco automaticamente. Hotéis pendentes com assinatura ativa aparecem como aguardando implantação.
+- A confirmação manual registra o recebimento, ativa a assinatura e avança o vencimento em um mês. Não cria o banco automaticamente. Hotéis pendentes com assinatura ativa aparecem como aguardando implantação. A central mostra a situação da fila automática e permite retomar falhas.
 - Cancelar contrato encerra cobranças pendentes e suspende um hotel ativo. A reativação exige banco já implantado, assinatura ativa, pagamento confirmado e vencimento em dia. Estorno manual não transfere dinheiro e não suspende automaticamente o hotel. Se for a última mensalidade, reabre o vencimento e marca atraso.
-- O faturamento central soma recebimentos e deduz estornos nas respectivas datas, sem descontar custos ou taxas. A recorrência soma mensalidades de contratos ativos, inclusive vencidos ainda ativos. Relatório de caixa e recorrência têm significados diferentes. Não confundir com as diárias e despesas de cada hotel.
+- O faturamento exclui pagamentos simulados dos valores, gráficos, recorrência e CSV. O faturamento central soma recebimentos e deduz estornos nas respectivas datas, sem descontar custos ou taxas. A recorrência soma mensalidades de contratos ativos, inclusive vencidos ainda ativos. Relatório de caixa e recorrência têm significados diferentes. Não confundir com as diárias e despesas de cada hotel.
 - O painel manual usa `provedor='manual'`. Não chamar diretamente ações administrativas de uma página pública. O histórico central exige um administrador real, por isso o checkout automático deve registrar eventos próprios sem fabricar um usuário administrativo.
 
 ## 5. Dados e regras de cada estabelecimento
@@ -141,60 +143,25 @@ Estados existentes que o checkout deve respeitar:
 2. Reutiliza ou gera `chave_banco` com 32 caracteres hexadecimais. O nome do banco começa com `hpm` e o usuário MySQL usa os primeiros 32 caracteres do nome completo. Nunca usar o subdomínio como identificador SQL.
 3. Grava a credencial exclusiva fora da raiz web, cria o banco, instala `hotel.sql` e inclui o registro inicial do site com o nome do hotel.
 4. Cria o usuário MySQL restrito ao próprio banco. Concede leitura e gravação nas tabelas necessárias, exceto escrita direta em `pernoites`.
-5. Reconfere pagamento e assinatura, marca o hotel ativo e solta o bloqueio. Retorna cedo se o hotel já estiver ativo.
+5. Reconfere pagamento e assinatura, marca o hotel ativo e solta o bloqueio. Na contratação simulada, cria o primeiro administrador antes de ativar o hotel. A conclusão do pedido e a ativação são gravadas na mesma transação.
 
-**Lacuna crítica** — atualmente a rotina não cria o primeiro usuário de `admin_usuarios` do estabelecimento. O usuário técnico MySQL não é o login do dono. O registro de site também começa com `publicado=0`. Não apresentar a contratação como concluída só porque o banco existe.
+O cadastro comercial manual continua diferente da contratação pelo site. Sem pedido associado, o comando CLI legado não recebe dados para criar o administrador. O site começa em rascunho e precisa ser configurado e publicado pelo dono.
 
 O script atual lê SQL por separação de comandos e delimitadores. Preservar compatibilidade com os triggers e procedures ao mexer no modelo. O MySQL pode confirmar DDL implicitamente. Não tratar criação de bancos, usuários, arquivos e alterações centrais como se uma única transação pudesse desfazer tudo.
 
-## 7. Próxima entrega prioritária — contratação automática com pagamento simulado
+## 7. Contratação pelo site — pagamento simulado local
 
-**Requisito do proprietário** — partir da home comercial, cadastrar o estabelecimento e o responsável, escolher endereço, simular pagamento e receber a plataforma pronta, com entrada no painel do hotel. A contratação deve funcionar de ponta a ponta sem alguém executar manualmente o provisionamento para cada venda.
+### Fluxo implementado
 
-Os passos abaixo são uma proposta técnica para implementar esse requisito. Ainda não foram entregues. Os nomes das novas rotas e tabelas podem mudar conforme o código.
+1. Todos os botões Contratar da home levam a `/contratar`. O preço vem do plano completo ativo. O simulador só opera pelo servidor PHP local em `127.0.0.1:8764`, fora da demonstração de hotel e dos subdomínios.
+2. `pages/contratar/index.php`, `checkout.php`, `checkout.js` e `style.css` controlam o formulário, a disponibilidade do subdomínio, revisão, pagamento e andamento. Dados solicitados incluem nome do hotel, responsável, CPF, telefone, e-mail e senha com confirmação. Apenas o hash da senha vai para o pedido.
+3. A tabela central `contratacoes` está em `database/schema.sql`. Para bases existentes, aplicar `database/contratacao.sql`, já aplicada neste ambiente. O pedido é vinculado à sessão. O endereço é reservado por 30 minutos. Pedidos não pagos expirados são removidos pelo processador. Recusa permite tentar de novo. Cancelamento libera o endereço.
+4. Aprovação simulada grava em transação hotel pendente, assinatura ativa, primeiro pagamento confirmado com provedor `simulado`, evento único e pedido pago. A sessão, o ID do pedido, o bloqueio de linha e as referências únicas protegem contra duplicidade. Não há cartão, transação bancária, renovação automática ou gateway real.
+5. `database/ativar_pedidos.php` é um processo PHP CLI contínuo iniciado pelo `iniciar.cmd` do runtime. Reutiliza `database/provisionar.php`. Verifica a fila, cria o banco e a conta técnica, conecta com ela, inclui o administrador local e limpa o hash temporário ao concluir. Falhas têm novas tentativas, depois podem ser retomadas na tela do pedido ou na central sem cobrar de novo. Se o pedido ficar pendente, conferir se o processo está rodando e se o runtime instalado foi atualizado. Não disponibilizar o arquivo administrativo como endpoint.
+6. O acesso local usa `http://127.0.0.1:8764/h/<subdominio>/`, com `admin` e `tutor` abaixo dessa raiz. O roteador local define o hotel e separa os cookies de sessão por caminho e nome. O administrador entra por `admin/pages/login/hotel.php` com o e-mail e a senha escolhidos. O painel orienta a configurar vagas, diárias, horários e personalizar o site. O site em rascunho exibe uma página de preparação para visitantes. Não usar `/admin/demo` para acessar uma contratação.
+7. Para produção será necessário configurar DNS curinga, HTTPS, isolamento de credenciais, execução da fila, domínio, hospedagem e provedor real com eventos autenticados e idempotentes. Não liberar o simulador local em produção. A área de contato do hotel pode ter WhatsApp, mas a contratação deve continuar dentro do site.
 
-### 7.1. Entrada e cadastro
-
-- Substituir o destino final de contratação por uma tela própria, por exemplo `/contratar`, acessível pelos botões da home. Manter WhatsApp como contato opcional. Restringir o checkout aos hosts comerciais. O roteador genérico hoje pode carregar páginas públicas em subdomínios de hotéis.
-- Manter o estilo da marca e uma sequência curta, adaptada para celular. Mostrar etapas, valor mensal, resumo, possibilidade de voltar e mensagens de erro em pt-BR. Evitar perder dados já válidos.
-- Buscar o plano ativo no servidor e usar seu preço na home, no resumo e na assinatura. Nunca confiar no valor enviado pelo navegador.
-- Coletar nome do estabelecimento, responsável, e-mail, telefone e documento conforme necessário. Definir como será criado o acesso do dono. No fluxo local, considerar solicitar CPF do administrador, senha e confirmação e conservar apenas o hash em um registro protegido e temporário. O CNPJ do hotel não substitui o CPF exigido pelo administrador. Uma alternativa futura é convite de ativação de uso único.
-- Validar campos no navegador e novamente no servidor. Usar sessão vinculada à contratação, CSRF, consultas preparadas, limites de tentativas e respostas sem segredos. Não transportar CPF, senha ou identificadores de autorização na URL.
-
-### 7.2. Escolha do subdomínio
-
-- Sugerir um endereço a partir do nome, permitir editar e mostrar o endereço final completo. Normalizar e validar conforme a seção 4. Tratar nomes reservados e colisões, sugerindo alternativas.
-- A consulta visual de disponibilidade não garante a posse do endereço. Garantir unicidade na gravação e tratar duas pessoas tentando comprar o mesmo endereço. Preservar os dados já existentes e os endereços de clientes ativos ou suspensos.
-- Prever reserva temporária e expiração para contratação abandonada. Hoje `hoteis.subdominio` é único e não há expiração automática. Definir uma política de expiração antes de criar bloqueios permanentes. Não apagar registros pagos ou dados de clientes para reciclar endereços.
-
-### 7.3. Pedido e pagamento fictício
-
-- Gravar pedido, vínculo do hotel, assinatura pendente e pagamento pendente com referência única. Uma contratação precisa ser retomável e protegida contra duplicidade. Usar transações para operações centrais relacionadas.
-- Criar um provedor simulado explicitamente identificado, por exemplo `simulado`, habilitado por configuração de desenvolvimento. Exibir **“Pagamento simulado — nenhuma cobrança real será feita”**. Não pedir dados bancários, cartão real ou chaves de um gateway. Não usar confirmação de pagamento por simples parâmetro de URL.
-- Disponibilizar aprovação simulada e caminho de recusa ou cancelamento com nova tentativa. Pagamento recusado, cancelado ou pendente não libera hotel, banco operacional ou acesso.
-- Na aprovação, validar pedido, valor, plano e vínculo no servidor. Registrar confirmação e evento uma única vez, ativar a assinatura e calcular início e próximo vencimento mensal. Repetir o clique ou atualizar a página não pode duplicar cobranças, contratos, usuários ou avanço de vencimento.
-- Extrair regras comuns com `admin/pages/central/actions.php` onde fizer sentido. Separar pagamento de provisionamento para substituir o simulador futuramente por um gateway com confirmação autenticada.
-- Identificar simulações claramente na central. Evitar tratá-las como receita real em indicadores, gráficos e CSV. As consultas atuais de faturamento contam pagamentos confirmados independentemente do provedor. Adaptá-las antes de misturar simulações com eventos reais.
-
-### 7.4. Ativação, acesso e recuperação
-
-- Uma opção é registrar trabalho pendente na confirmação e processar por rotina CLI local com privilégios mínimos, iniciada junto ao ambiente ou por mecanismo equivalente. A página de sucesso pode acompanhar o andamento pelo identificador seguro do pedido. Manter a credencial administrativa do MySQL fora do processo HTTP. Não expor `provisionar.php` como endpoint nem montar comandos de shell com dados enviados pelo usuário.
-- Reaproveitar o bloqueio e a chave existentes. Tornar cada passo retomável, inclusive após falha na criação do usuário, arquivo de segredo, banco, tabelas ou concessão de permissões.
-- Criar no banco do novo hotel exatamente um primeiro administrador com nome, e-mail, CPF, perfil `admin` e senha protegida ou ativação segura. Não criar nova conta na central, não usar conta de demonstração e não sobrescrever senhas em reprocessamentos.
-- Somente marcar a implantação como pronta depois que existirem estrutura, credencial funcional, configuração inicial do site e acesso do proprietário. Tratar também ativações antigas incompletas, pois hoje há retorno antecipado para hotel ativo.
-- A página inicial deve existir automaticamente com um modelo editável. Decidir como oferecer uma página inicial útil sem publicar fotos, valores, horários ou depoimentos fictícios. Disponibilizar prévia e orientação clara de publicação. Manter espécies e horários fechados até o dono configurá-los.
-- Mostrar sucesso com endereço do site, botão **Acessar meu painel** e próximos passos para configurar marca, WhatsApp, espécies, capacidade, preços e horários. Se usar login automático entre hosts, usar passagem segura de uso único e curta duração. Não compartilhar sessão administrativa entre hotéis.
-- Se o pagamento for aprovado e a implantação falhar, exibir “Pagamento aprovado, ativação em andamento”, registrar a falha de forma segura, permitir retomar e mostrar a pendência na central. Nunca pedir um segundo pagamento para corrigir falha técnica.
-
-### 7.5. Endereços locais e publicação futura
-
-O servidor atual aceita somente `127.0.0.1:8764` e a resolução de hotéis em `config/database.php` espera `*.hotelpetmix.com.br`. **Cadastrar uma linha em `hoteis` não cria DNS nem torna o site acessível localmente.** Implementar uma forma de navegar pelo hotel recém-criado em desenvolvimento, separada de `hpmdemo`. Uma opção é uma rota local com o subdomínio como segmento validado e contexto do hotel resolvido na central.
-
-Se optar por rotas locais, revisar o roteador de runtime, `index.php`, `BASE_URL`, `ADMIN_BASE_URL`, links, assets, chamadas de login e serviços, cookies, sessões, mídia e proteção dos endpoints. Garantir que a escolha do hotel seja validada em toda requisição. Nunca aceitar nome de banco ou credenciais vindos do cliente. Não usar o acesso livre da demonstração para contornar autenticação.
-
-Em produção ainda é necessário verificar disponibilidade do domínio, DNS curinga, HTTPS para os subdomínios, configuração do servidor, capacidade da hospedagem de criar bancos e usuários, execução do processamento em segundo plano, armazenamento de segredos e backups. Não presumir que esses recursos ou o domínio estejam configurados. Não publicar o simulador como se fosse um gateway real.
-
-### 7.6. Critérios para o proprietário validar
+### Critérios para o proprietário validar
 
 - [ ] Os botões de contratação levam ao checkout e mostram o preço correto.
 - [ ] Endereços duplicados, inválidos ou reservados são recusados com orientação clara.
@@ -208,9 +175,9 @@ Em produção ainda é necessário verificar disponibilidade do domínio, DNS cu
 
 ## 8. Pendências posteriores e cuidados de manutenção
 
-- Gateway real, confirmação por evento autenticado, renovação recorrente, inadimplência e política de suspensão automática. O fluxo comercial simulado vem primeiro.
+- Gateway real, confirmação por evento autenticado, renovação recorrente, inadimplência e política de suspensão automática. Preservar o simulador apenas no desenvolvimento.
 - Recuperação de senha, notificações e boas-vindas por e-mail, possíveis integrações com WhatsApp, termos de uso, privacidade, gestão de backups e revisão antes de publicar.
 - Melhorias cogitadas para os hotéis incluem relatórios de ocupação e financeiro, histórico detalhado por pet, vacinação e medicamentos. Não assumir que já estão prontas ou que fazem parte do checkout.
 - O projeto contém `database/testar.php` para verificações locais com bancos temporários, `database/demo.php` para criação inicial da demonstração e `database/provisionar.php` para implantação. Esses scripts alteram o ambiente. Não tratá-los como consultas de leitura nem executar novamente a demo sobre um banco existente.
-- Verificações anteriores cobriram parte do isolamento, regras de reserva e fluxo do tutor. Isso não comprova o estado de uma versão nova. O proprietário prefere realizar os testes. A central e o futuro checkout ainda precisam da sua validação.
+- Verificações anteriores cobriram parte do isolamento, regras de reserva e fluxo do tutor. Isso não comprova o estado de uma versão nova. O proprietário prefere realizar os testes. A central e o checkout local ainda precisam da sua validação.
 - Atualizar esta memória quando solicitado, distinguindo decisões do proprietário, funcionalidades entregues, propostas técnicas e pendências. Nunca incluir senhas, chaves, tokens, documentos pessoais reais ou dados de clientes.

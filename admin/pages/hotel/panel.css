@@ -545,3 +545,4 @@ label > * {
   border-radius: 18px;
   margin-top: 15px;
 }
+.onboarding{display:flex;flex-wrap:wrap;gap:12px}.onboarding a{padding:12px 16px;background:#eaf7f2;color:#096453;border-radius:14px}.onboarding i{margin-right:6px}

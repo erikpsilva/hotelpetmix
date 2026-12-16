@@ -115,6 +115,13 @@ function dashboard() {
     .join("");
   return (
     `<div class="welcome"><div><small>${fmt(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</small><h1>Seu hotel hoje ${icon("paw")}</h1><p>${pending} ${pending === 1 ? "solicitação" : "solicitações"} aguardando confirmação</p></div><img src="/images/hospedes.png" alt=""></div>` +
+    (d.write && (!capacity || !d.site.publicado || d.horarios.every(h=>h.modo==='fechado')) ?
+     section('Primeiros passos',`<p>Prepare o hotel para receber reservas pelo site.</p>
+      <div class="onboarding">
+      <a href="#especies">${icon(capacity?'circle-check':'circle')} Vagas e diárias</a>
+      <a href="#horarios">${icon(d.horarios.some(h=>h.modo!=='fechado')?'circle-check':'circle')} Horários</a>
+      <a href="#site">${icon(d.site.publicado?'circle-check':'circle')} Personalizar e publicar</a>
+      </div>`) : '') +
     stats([
       [
         "paw",
