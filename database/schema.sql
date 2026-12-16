@@ -79,6 +79,10 @@ CREATE TABLE IF NOT EXISTS pagamentos (
     estado ENUM('pendente','confirmado','recusado','estornado','cancelado') NOT NULL DEFAULT 'pendente',
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     confirmado_em DATETIME,
+    competencia DATE,
+    estornado_em DATETIME,
+    INDEX recebimentos (confirmado_em),
+    INDEX estornos (estornado_em),
     UNIQUE (provedor, referencia),
     FOREIGN KEY (assinatura_id) REFERENCES assinaturas(id),
     CHECK (estado <> 'confirmado' OR confirmado_em IS NOT NULL)
@@ -93,4 +97,14 @@ CREATE TABLE IF NOT EXISTS eventos_pagamento (
     processado_em DATETIME,
     UNIQUE (provedor, evento_externo),
     FOREIGN KEY (pagamento_id) REFERENCES pagamentos(id)
+);
+
+CREATE TABLE IF NOT EXISTS historico_central (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    administrador_id INT NOT NULL,
+    acao VARCHAR(40) NOT NULL,
+    registro_id BIGINT UNSIGNED NOT NULL,
+    detalhe VARCHAR(255) NOT NULL,
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (administrador_id) REFERENCES admin_usuarios(id)
 );

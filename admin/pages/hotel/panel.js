@@ -423,6 +423,7 @@ function openForm(key, id) {
         input("email", "E-mail", "email") +
         input("telefone", "Telefone com DDD · apenas números", "tel") +
         input("nascimento", "Nascimento", "date");
+      if (id && !r.tem_conta && d.write) body+='<button type="button" id="invite">Gerar código de primeiro acesso</button><p id="inviteResult"></p>';
       break;
     case "pets":
       body =
@@ -559,6 +560,15 @@ function openForm(key, id) {
     $("[name=tutor_id]").onchange = refresh;
     refresh();
   }
+  if($("#invite")) $("#invite").onclick=async()=>{
+    const output=$("#inviteResult");
+    try {
+      const response=await fetch(location.pathname,{method:"POST",body:new URLSearchParams({action:"convite",id,csrf:d.token})});
+      const result=await response.json();
+      output.textContent=result.error || "Entregue apenas ao titular. Válido por 24 horas, na Área do tutor → Primeiro acesso. Código: "+result.code;
+      output.style.overflowWrap="anywhere";
+    } catch {output.textContent="Falha ao gerar o convite."}
+  };
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }

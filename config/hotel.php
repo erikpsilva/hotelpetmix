@@ -27,6 +27,8 @@ $site=rows('SELECT * FROM site WHERE id=1')[0];
 date_default_timezone_set($site['fuso']);
 $today=date('Y-m-d');
 $publicUrl=BASE_URL.($demo?'/demo':'/');
+$tutorUrl=rtrim($publicUrl,'/').'/tutor';
+$hotelKey=$db->query('SELECT DATABASE()')->fetchColumn();
 $adminUrl=BASE_URL.($demo?'/admin/demo':'/admin/inicio');
 $week=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 $preview=false;
@@ -40,9 +42,16 @@ if (!$panel && !$site['publicado']) {
     $preview=true;
 }
 $mediaDir=dirname(ROOT,2).'/hotelpetmix-runtime/media/'.$db->query('SELECT DATABASE()')->fetchColumn();
+if (!$panel) {
+    if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+    $account = &$_SESSION['tutores'][$hotelKey];
+    $account ??= ['csrf'=>bin2hex(random_bytes(32))];
+    $tutorId = $account['id'] ?? null;
+}
 if (isset($_GET['imagem'])) {
     $file=(string)$_GET['imagem'];
     $linked=rows('SELECT id FROM fotos WHERE arquivo=? UNION SELECT id FROM site WHERE logo=?',[$file,$file]);
+    if (!$panel && $tutorId && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=? AND tutor_id=?',[$file,$tutorId]);
     if ($panel && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=?',[$file]);
     if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D',$file,$match) || !is_file("$mediaDir/$file")
         || !$linked) {

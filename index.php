@@ -29,15 +29,25 @@ $mainRoute = preg_replace('/[^a-zA-Z0-9_-]/', '', $route[0]);
 
 $demo = PHP_SAPI === 'cli-server' && $_SERVER['REMOTE_ADDR'] === '127.0.0.1'
     && $_SERVER['HTTP_HOST'] === '127.0.0.1:8764'
-    && in_array($_SERVER['REQUEST_URI'] ? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '', ['/demo','/admin/demo'], true);
+    && in_array($_SERVER['REQUEST_URI'] ? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '', ['/demo','/demo/tutor','/admin/demo'], true);
+$tutorPage = ($demo && ($route[1] ?? '') === 'tutor') || ($subdomain !== null && $mainRoute === 'tutor');
 $panel = $mainRoute === 'admin';
-if ($demo || ($subdomain !== null && ($mainRoute === 'inicio' || ($panel && ($route[1] ?? '') === 'inicio')))) {
+if ($demo || $tutorPage || ($subdomain !== null && ($mainRoute === 'inicio' || ($panel && ($route[1] ?? '') === 'inicio')))) {
     require ROOT . '/config/hotel.php';
+    if ($tutorPage) { require ROOT . '/pages/tutor/index.php'; exit; }
     require ROOT . ($panel ? '/admin/pages/hotel/index.php' : '/pages/hotel/index.php');
     exit;
 }
-if ($mainRoute === 'hotel' || ($panel && ($route[1] ?? '') === 'hotel')) {
+if (in_array($mainRoute,['hotel','tutor'],true) || ($panel && ($route[1] ?? '') === 'hotel')) {
     http_response_code(404);
+    exit;
+}
+
+if ($subdomain === null && (
+    ($panel && in_array($route[1] ?? '', ['', 'login', 'inicio', 'central'], true))
+    || ($_SERVER['HTTP_HOST'] === 'admin.hotelpetmix.com.br' && $mainRoute === 'inicio')
+)) {
+    require ROOT . '/admin/pages/central/index.php';
     exit;
 }
 

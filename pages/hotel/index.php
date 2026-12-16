@@ -9,20 +9,27 @@ $contact=$number?'https://wa.me/'.$number:'#contato';
 $selected=(int)($_GET['especie']??0);
 $start=(string)($_GET['entrada']??$today);
 $end=(string)($_GET['saida']??date('Y-m-d',strtotime('+1 day')));
+require_once ROOT.'/config/forms.php';
+require_once ROOT.'/config/availability.php';
+if (isset($_GET['mes'])) {
+    $first = (string)$_GET['mes'].'-01';
+    header('Content-Type: application/json');
+    if (!validDay($first)) { http_response_code(400); exit; }
+    $counts = rows('SELECT dia, COUNT(*) total FROM pernoites WHERE especie_id=? AND dia BETWEEN ? AND LAST_DAY(?) GROUP BY dia',[$selected,$first,$first]);
+    echo json_encode(array_column($counts,'total','dia'));
+    exit;
+}
 $result='';
 $request='';
-function validDay(string $date): bool {
-    return preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date) && date('Y-m-d',strtotime($date))===$date;
-}
 if ($selected) {
-    $result='Confira a espécie e escolha datas válidas de até um ano.';
-    foreach ($available as $e) {
-        if ($e['id']!==$selected || !validDay($start) || !validDay($end) || $start<$today || $end<=$start || strtotime($end)>strtotime("$start +1 year")) continue;
-        $max=rows('SELECT COUNT(*) n FROM pernoites WHERE especie_id=? AND dia>=? AND dia<? GROUP BY dia ORDER BY n DESC LIMIT 1',[$selected,$start,$end])[0]['n']??0;
-        $free=$e['vagas']-$max;
-        $days=(new DateTimeImmutable($start))->diff(new DateTimeImmutable($end))->days;
-        $result=$free>0 ? "$free ".($free===1?'vaga disponível':'vagas disponíveis')." · $days ".($days===1?'noite':'noites').' · '.brl($days*$e['diaria']).' por pet':'Sem vagas nesse período. Tente outras datas.';
-        if ($free>0 && $number) $request=$contact.'?text='.rawurlencode('Olá! Gostaria de reservar uma vaga para '.$e['nome'].' de '.date('d/m/Y',strtotime($start)).' a '.date('d/m/Y',strtotime($end)).'.');
+    try {
+        $quote=quoteStay($selected,$start,$end);
+        $free=$quote['free'];
+        $days=$quote['days'];
+        $result="$free ".($free===1?'vaga disponível':'vagas disponíveis')." · $days ".($days===1?'noite':'noites').' · '.brl($quote['cents']/100).' por pet';
+        if (!$preview) $request=$tutorUrl.'?'.http_build_query(['especie'=>$selected,'entrada'=>$start,'saida'=>$end]);
+    } catch (DomainException $e) {
+        $result=$e->getMessage();
     }
 }
 function brand(array $site): void { ?>
@@ -38,7 +45,7 @@ function brand(array $site): void { ?>
 <?php if ($demo || $preview): ?><div class="notice"><?=$demo?'Demonstração local':'Prévia privada'?> · <a href="<?=esc($adminUrl)?>#site">Editar no painel</a></div><?php endif ?>
 <header class="wrap"><?php brand($site) ?>
 <nav><?php if ($offers): ?><a href="#servicos">Serviços</a><?php endif ?><a href="#agenda">Disponibilidade</a><a href="#contato">Contato</a></nav>
-<a class="btn" href="#agenda">Agendar <i class="fa-solid fa-arrow-right"></i></a></header>
+<a class="account" href="<?=esc($tutorUrl)?>"><i class="fa-regular fa-user"></i> Área do tutor</a><a class="btn" href="#agenda">Agendar <i class="fa-solid fa-arrow-right"></i></a></header>
 <main>
 <section class="hero wrap">
 <div>
@@ -57,13 +64,18 @@ function brand(array $site): void { ?>
 <?php if ($available): ?>
 <form action="<?=esc($publicUrl)?>#agenda">
 <label>Qual é o seu pet?<select name="especie" required><option value="">Escolha a espécie</option>
-<?php foreach ($available as $e): ?><option value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · <?=brl($e['diaria'])?>/noite</option><?php endforeach ?>
+<?php foreach ($available as $e): ?><option data-vagas="<?=$e['vagas']?>" value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · <?=brl($e['diaria'])?>/noite</option><?php endforeach ?>
 </select></label>
 <label>Entrada<input type="date" name="entrada" min="<?=$today?>" value="<?=esc($start)?>" required></label>
 <label>Saída<input type="date" name="saida" min="<?=date('Y-m-d',strtotime('+1 day'))?>" value="<?=esc($end)?>" required></label>
 <button class="btn"><i class="fa-solid fa-magnifying-glass"></i> Ver disponibilidade</button>
 </form>
-<?php if ($result): ?><div class="answer" role="status"><?=esc($result)?><?php if ($request): ?> <a class="btn" href="<?=esc($request)?>">Solicitar pelo WhatsApp</a><?php endif ?></div><?php endif ?>
+<div id="calendar" hidden data-closed="<?=esc(implode(',',array_column(array_filter($hours,fn($h)=>$h['modo']==='fechado'),'dia_semana')))?>">
+<div class="row"><button type="button" aria-label="Mês anterior">‹</button><b></b><button type="button" aria-label="Próximo mês">›</button></div>
+<p aria-live="polite"></p><div class="days"></div>
+<small>Vagas por noite · Dias fechados permitem pernoite, sem entrada nem saída.</small>
+</div>
+<?php if ($result): ?><div class="answer" role="status"><?=esc($result)?><?php if ($request): ?> <a class="btn" href="<?=esc($request)?>">Continuar reserva →</a><?php endif ?></div><?php endif ?>
 <?php else: ?><p>Agenda ainda não aberta.</p><?php endif ?>
 </section>
 <?php if ($offers): ?>
@@ -87,12 +99,4 @@ function brand(array $site): void { ?>
 <div><h3>Horários de atendimento</h3>
 <?php foreach ($hours as $i=>$h): ?><div class="row"><?=$week[$i]?><b><?=$h['modo']==='horario'?substr($h['abertura'],0,5).' às '.substr($h['fechamento'],0,5):($h['modo']==='24h'?'24 horas':'Fechado')?></b></div><?php endforeach ?>
 </div></div></footer>
-<script>
-const start=document.querySelector('[name=entrada]'),end=document.querySelector('[name=saida]');
-if(start)start.onchange=()=>{
- if(!start.value)return;
- end.min=new Date(start.valueAsNumber+86400000).toISOString().slice(0,10);
- if(end.value<end.min)end.value=end.min;
-};
-document.querySelector('form')?.addEventListener('change',()=>document.querySelector('.answer')?.remove());
-</script></body></html>
+<script src="<?=BASE_URL?>/pages/hotel/calendar.js"></script></body></html>

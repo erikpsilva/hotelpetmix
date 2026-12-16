@@ -18,6 +18,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     require __DIR__.'/save.php';
     try {
         $db->beginTransaction();
+        if (field('action')==='convite') {
+            $id=(int)field('id');
+            ensure((bool)rows('SELECT id FROM tutores WHERE id=? AND senha_hash IS NULL FOR UPDATE',[$id]),'Conta indisponível para convite.');
+            $code=bin2hex(random_bytes(16));
+            rows('DELETE FROM convites_tutor WHERE tutor_id=?',[$id]);
+            rows('INSERT INTO convites_tutor VALUES(?,?,NOW()+INTERVAL 24 HOUR)',[$id,hash('sha256',$code)]);
+            $db->commit();
+            echo json_encode(['code'=>$code]);
+            exit;
+        }
         saveHotel($db,$today);
         $db->commit();
         echo '{}';
@@ -41,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 $data=[
     'site'=>$site,'today'=>$today,'write'=>$write,'token'=>$token,'week'=>$week,
     'especies'=>$species,'horarios'=>$hours,'servicos'=>$services,'fotos'=>$photos,
-    'tutores'=>rows('SELECT id,nome,cpf,email,telefone,nascimento FROM tutores ORDER BY nome'),
+    'tutores'=>rows('SELECT id,nome,cpf,email,telefone,nascimento,senha_hash IS NOT NULL AS tem_conta FROM tutores ORDER BY nome'),
     'pets'=>rows('SELECT * FROM pets ORDER BY nome'),
     'reservas'=>rows('SELECT r.*,t.nome tutor FROM reservas r JOIN tutores t ON r.tutor_id=t.id ORDER BY entrada DESC'),
     'itens'=>rows('SELECT rp.*,p.nome FROM reserva_pets rp JOIN pets p ON p.id=rp.pet_id'),

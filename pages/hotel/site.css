@@ -375,3 +375,15 @@ footer p {
   padding: 0;
   flex: none;
 }
+header .account{white-space:nowrap}
+#calendar{margin:24px auto 0;max-width:700px;text-align:center}
+#calendar .row{justify-content:space-between;text-transform:capitalize}
+#calendar button{border:0;border-radius:12px;background:#edf4f0;padding:9px;color:var(--ink);min-height:44px}
+#calendar .row button{font-size:24px;width:44px;padding:0}
+#calendar .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}
+#calendar .days span{display:block;font-size:12px;font-weight:500}
+#calendar .picked,#calendar button:hover:enabled{background:var(--ink);color:white}
+#calendar .stay{background:color-mix(in srgb,var(--sun) 42%,white)}
+#calendar button:disabled{opacity:.55;cursor:default}
+@media(max-width:1060px){header nav{display:none}}
+@media(max-width:660px){header{flex-wrap:wrap}header .account{font-size:13px}header .btn{display:none}#calendar .days{gap:2px;font-size:12px}#calendar .days span{font-size:9px}#calendar .days button{padding:4px 0}#calendar small{font-size:11px}}
