@@ -75,7 +75,7 @@ function provisionar(PDO $db, int $hotelId, string $secrets): void
             }
         }
         if ($owner) {
-            $tenant = new PDO("mysql:host=127.0.0.1;port=3307;dbname=$name;charset=utf8mb4", $user, $password,
+            $tenant = new PDO("mysql:host=127.0.0.1;port=3306;dbname=$name;charset=utf8mb4", $user, $password,
                 [PDO::ATTR_EMULATE_PREPARES=>false]);
             $existing=$tenant->prepare('SELECT cpf,nivel_acesso FROM admin_usuarios WHERE email=?');
             $existing->execute([$owner['email']]);
@@ -116,8 +116,8 @@ function provisionar(PDO $db, int $hotelId, string $secrets): void
 
 function conexaoAdministrativa(string $secrets): PDO
 {
-    $config = parse_ini_file("$secrets/admin.cnf", false, INI_SCANNER_RAW);
-    return new PDO('mysql:host=127.0.0.1;port=3307;dbname=hotelpetmix;charset=utf8mb4',
+    $config = parse_ini_file("$secrets/xampp.cnf", false, INI_SCANNER_RAW);
+    return new PDO('mysql:host=127.0.0.1;port=3306;dbname=hotelpetmix;charset=utf8mb4',
         $config['user'], $config['password'], [PDO::ATTR_EMULATE_PREPARES => false]);
 }
 

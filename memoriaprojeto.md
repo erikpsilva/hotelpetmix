@@ -26,7 +26,7 @@ O HotelPetMix é um SaaS da MultiMix Store para hotéis e creches de animais. O 
 | Ambiente dedicado | `C:\xampp\hotelpetmix-runtime`, fora do diretório público |
 | Inicialização local | `C:\xampp\hotelpetmix-runtime\iniciar.cmd` |
 | PHP | Mínimo 8.3 no ponto de entrada. Ambiente local configurado com PHP 8.4.28 |
-| MySQL | MySQL Community 8.4 LTS em `127.0.0.1:3307`, PDO, InnoDB, `utf8mb4` |
+| MySQL | MariaDB do XAMPP em `127.0.0.1:3306`, PDO, InnoDB, `utf8mb4` |
 | Servidor local | PHP embutido na porta 8764, com roteador próprio |
 | Frontend | HTML renderizado em PHP, CSS, JS, Font Awesome, LESS e Gulp no template, jQuery em telas antigas |
 
@@ -44,12 +44,31 @@ O proprietário informou que fará os testes. Não executar baterias de testes o
 
 ### Ambiente local
 
-- O MySQL padrão do painel do XAMPP instalado é MariaDB na instalação original. O HotelPetMix usa um MySQL separado. Não trocar por SQLite nem apontar inadvertidamente para a porta 3306.
+- Iniciar MySQL pelo painel do XAMPP antes de executar iniciar.cmd. Usar o servidor padrão do phpMyAdmin para a central, o modelo, o demo e os bancos hpm de novos hotéis. O MySQL 3307 e database/runtime/my.ini são legados.
 - O iniciador usa `php\php.exe` e `router.php` do diretório de runtime. Há cópias de referência em `database/runtime/`. Alterar apenas a cópia do Git não atualiza o runtime instalado. O iniciador e o roteador devem apontar para `htdocs\hotelpetmix`.
 - Os binários, os dados do MySQL, as senhas e os uploads não estão no Git. Em uma máquina nova, preparar o runtime e as credenciais antes de iniciar. Os scripts de referência não são um instalador completo.
-- As configurações centrais aceitam `HOTELPETMIX_DB_HOST`, `HOTELPETMIX_DB_PORT`, `HOTELPETMIX_DB_USER` e `HOTELPETMIX_DB_PASSWORD`. O fallback local usa `hotelpetmix-runtime/secrets/app-password`. A rotina administrativa CLI usa `secrets/admin.cnf`. Nunca imprimir, copiar para a área pública ou versionar o conteúdo desses arquivos.
+- As configurações centrais aceitam `HOTELPETMIX_DB_HOST`, `HOTELPETMIX_DB_PORT`, `HOTELPETMIX_DB_USER` e `HOTELPETMIX_DB_PASSWORD`. O fallback local usa `hotelpetmix-runtime/secrets/app-password`. A rotina administrativa CLI usa `secrets/xampp.cnf`. Nunca imprimir, copiar para a área pública ou versionar o conteúdo desses arquivos.
 - `npm run dev` usa Gulp e BrowserSync com proxy `localhost/hotelpetmix`. Não equivale ao servidor dedicado em 8764. A home comercial carrega `styles/style.min.css` compilado de `styles/style.min.less`, que importa `pages/inicio/home.less`. As telas novas carregam CSS/JS próprios diretamente. Não há script `npm run build` neste projeto.
 - Formatar moeda em pt-BR, valores monetários em DECIMAL no MySQL e centavos nos cálculos sensíveis. Usar datas `Y-m-d` internamente. O fuso padrão é `America/Sao_Paulo` e o site resolve o fuso do hotel.
+
+### Migração local concluída em 16/12/2026
+
+O HotelPetMix passou do MySQL 8.4 dedicado para o MariaDB 10.4.32 do XAMPP, junto aos outros projetos. A instância da porta 3307 foi desligada. Os dados originais e o backup ficaram fora do repositório. A cópia antiga não recebe novas gravações.
+
+| Banco no [phpMyAdmin local](http://localhost/phpmyadmin/) | Uso | Tabelas na migração |
+| --- | --- | --- |
+| [hotelpetmix](http://localhost/phpmyadmin/index.php?route=/database/structure&db=hotelpetmix) | Central, contratos, assinaturas e pagamentos | 8 |
+| `hotelpetmix_modelo` | Referência da estrutura de um hotel | 14 |
+| `hpmdemo` | Demonstração | 14 |
+
+- A central não tinha hotéis contratados na migração. Cada nova ativação cria um banco `hpm` seguido de 32 caracteres hexadecimais no servidor padrão. Para identificar o hotel, consultar `hoteis.subdominio` e `hoteis.chave_banco` na central.
+- O administrador local do phpMyAdmin pode editar os bancos atuais e futuros pela conexão padrão. As contas da aplicação continuam separadas por hotel. O processo CLI usa a conta `hpm_ativador` para criar bancos e usuários. Manter as credenciais administrativas fora da aplicação web.
+- O iniciador verifica a conexão antes de abrir a fila e o servidor PHP. Se mudar de porta, revisar também o DSN da demo em `config/hotel.php`, as duas conexões de `database/provisionar.php`, o arquivo local `xampp.cnf` e o iniciador. Reiniciar a fila após alterações no código do processo.
+- A validação de subdomínio usa `REGEXP` com coluna `ascii_bin`. Os testes reconhecem os códigos de violação de `CHECK` do MariaDB (4025) e do MySQL (3819).
+
+**Reparo do XAMPP.** A tabela compartilhada `mysql.db` estava corrompida. Duas entradas ilegíveis não foram recuperadas. Após a reconstrução e o reinício, as permissões efetivas das contas dos demais projetos conferiam com o levantamento anterior. Esse reparo foi específico desta máquina e não faz parte da instalação.
+
+**Verificação realizada.** A comparação com a origem confirmou os dados de 36 tabelas e os nomes de 14 gatilhos. Após reiniciar o MariaDB, `database/testar.php` criou e removeu dois hotéis temporários e validou pagamento, isolamento, titularidade, vagas, saída e cancelamento. A demo e a página de contratação responderam, e a central abriu no phpMyAdmin. O roteiro completo de contratação pelo navegador continua na seção 7.
 
 ## 3. Mapa de navegação e código
 

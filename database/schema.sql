@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS hoteis (
     chave_banco CHAR(32) CHARACTER SET ascii UNIQUE,
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     ativado_em DATETIME,
-    CHECK (REGEXP_LIKE(subdominio, '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$', 'c')),
+    CHECK (subdominio REGEXP '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'),
     CHECK (subdominio NOT IN ('www','admin','api','mail','app','login','ftp')),
     CHECK (documento REGEXP '^([0-9]{11}|[0-9]{14})$'),
     CHECK (estado <> 'ativo' OR (chave_banco IS NOT NULL AND ativado_em IS NOT NULL))

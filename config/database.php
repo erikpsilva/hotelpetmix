@@ -31,7 +31,7 @@ function getDbConnection(): PDO
         }
 
         $host = getenv('HOTELPETMIX_DB_HOST') ?: '127.0.0.1';
-        $port = getenv('HOTELPETMIX_DB_PORT') ?: '3307';
+        $port = getenv('HOTELPETMIX_DB_PORT') ?: '3306';
 
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

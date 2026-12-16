@@ -7,7 +7,7 @@ header('X-Content-Type-Options: nosniff');
 if ($panel && !$demo) {
     require ROOT . '/admin/includes/auth_check.php';
 }
-$db = $demo ? new PDO('mysql:host=127.0.0.1;port=3307;dbname=hpmdemo;charset=utf8mb4', 'hpmdemo',
+$db = $demo ? new PDO('mysql:host=127.0.0.1;port=3306;dbname=hpmdemo;charset=utf8mb4', 'hpmdemo',
     file_get_contents(dirname(ROOT, 2) . '/hotelpetmix-runtime/secrets/demo-password'),
     [PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]) : getDbConnection();
 

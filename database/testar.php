@@ -72,8 +72,8 @@ try {
         ('B','00000000272','b@example.invalid','1990-01-01','11900000000')");
     rejeitar($a, "UPDATE tutores SET cpf='00000000190' WHERE id=1", [1644]);
     rejeitar($a, "UPDATE tutores SET nascimento='2100-01-01' WHERE id=1", [1644]);
-    rejeitar($a, "UPDATE tutores SET email='invalido' WHERE id=1", [3819]);
-    rejeitar($a, "UPDATE tutores SET telefone='123' WHERE id=1", [3819]);
+    rejeitar($a, "UPDATE tutores SET email='invalido' WHERE id=1", [3819,4025]);
+    rejeitar($a, "UPDATE tutores SET telefone='123' WHERE id=1", [3819,4025]);
     verificar(!$b->query('SELECT COUNT(*) FROM tutores')->fetchColumn(), 'Dados misturados');
     $a->exec("INSERT INTO pets(tutor_id,especie_id,nome,sexo) VALUES (1,1,'A','femea'),(1,1,'B','macho'),(2,1,'C','macho')");
     $a->exec("INSERT INTO reservas(tutor_id,entrada,saida) VALUES
