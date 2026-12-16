@@ -36,22 +36,9 @@ function authenticateCentral(bool $setup): void
     ensure((bool)filter_var($email,FILTER_VALIDATE_EMAIL),'Confira o e-mail.');
     $password=trim((string)($_POST['senha']??''));
     if ($setup) {
-        $cpf=preg_replace('/\D/','',requiredField('cpf'));
-        ensure(strlen($cpf)===11 && count(array_unique(str_split($cpf)))>1,'CPF inválido.');
-        for ($i=9;$i<=10;$i++) {
-            $sum=0;
-            for ($j=0;$j<$i;$j++) $sum+=(int)$cpf[$j]*($i+1-$j);
-            ensure((($sum*10)%11)%10===(int)$cpf[$i],'Dígitos do CPF inválidos.');
-        }
-        ensure(strlen($password)>=12 && strlen($password)<=72 && $password===field('confirmar'),'Confira as senhas. Use pelo menos 12 caracteres e até 72 bytes.');
-        ensure((int)queryCentral("SELECT GET_LOCK('hotelpetmix:primeiro_admin',5)")->fetchColumn()===1,'Tente novamente.');
-        try {
-            ensure(!firstRow("SELECT id FROM admin_usuarios WHERE nivel_acesso='admin' LIMIT 1"),'Já existe um administrador.');
-            queryCentral("INSERT INTO admin_usuarios(nome_completo,email,cpf,senha,nivel_acesso) VALUES (?,?,?,?,'admin')",
-                [requiredField('nome'),$email,$cpf,password_hash($password,PASSWORD_DEFAULT)]);
-        } finally {
-            queryCentral("SELECT RELEASE_LOCK('hotelpetmix:primeiro_admin')");
-        }
+        require_once ROOT.'/config/primeiro_admin.php';
+        ensure($password===field('confirmar'),'Confira as senhas.');
+        ensure(criarPrimeiroAdmin($db,requiredField('nome'),$email,requiredField('cpf'),$password),'Já existe um administrador.');
     }
     $user=firstRow("SELECT id,nome_completo,email,cpf,senha,nivel_acesso FROM admin_usuarios WHERE email=? AND nivel_acesso='admin'",[$email]);
     ensure($user && password_verify($password,$user['senha']),'E-mail ou senha inválidos.');

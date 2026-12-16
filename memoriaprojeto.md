@@ -53,7 +53,7 @@ O proprietário informou que fará os testes. Não executar baterias de testes o
 
 ### Instalação inicial em outra máquina
 
-Com o MySQL do XAMPP ativo, executar `php database/migrate.php` na raiz do projeto. O [README](README.md) detalha os pré-requisitos e as variáveis de instalação. A migração 001 aplica `schema.sql`, reutiliza `instalarEstrutura()` de `provisionar.php` e chama `instalarDemo()` de `demo.php`. Cria três bancos, as contas técnicas e os arquivos de credenciais fora de htdocs. Não versionar esses arquivos. O instalador não cria um administrador humano.
+Com o MySQL do XAMPP ativo, executar `php database/migrate.php` na raiz do projeto. O [README](README.md) detalha os pré-requisitos e as variáveis de instalação. A migração 001 aplica `schema.sql`, reutiliza `instalarEstrutura()` de `provisionar.php` e chama `instalarDemo()` de `demo.php`. Cria três bancos, as contas técnicas e os arquivos de credenciais fora de htdocs. Não versionar esses arquivos. A etapa 002 opcional cria o primeiro administrador da central. Executar `database/admin.ps1` conforme o README para fornecer os dados localmente. Nunca versionar a senha, o hash ou o CPF.
 
 A reexecução confere uma instalação completa sem inserir a demonstração novamente. Se encontrar instalação parcial, interrompe para revisão. Mudanças futuras em tabelas existentes exigem migrações incrementais próprias. Validamos a instalação limpa, a reexecução, o bloqueio de instalação parcial e o teste de dois hotéis em MariaDB isolado.
 
@@ -118,7 +118,7 @@ Estados existentes que o checkout deve respeitar:
 
 ### Operação atual
 
-- Primeiro administrador geral criado na própria central somente no servidor PHP local em `127.0.0.1:8764`, sem administrador prévio. Usa CPF, nome, e-mail e senha. Não confundir com o primeiro administrador de cada hotel, criado pela fila nos pedidos simulados aprovados.
+- O primeiro administrador geral pode ser criado pela migração 002 ou pela central no servidor PHP local em `127.0.0.1:8764`, sem administrador prévio. Ambos os caminhos usam `config/primeiro_admin.php` para validar o cadastro e compartilhar o bloqueio que impede a criação simultânea de dois administradores. Não confundir com o primeiro administrador de cada hotel, criado pela fila nos pedidos simulados aprovados.
 - A central possui cadastro e edição de hotéis, filtros, suspensão e reativação, contratos, lançamentos manuais, relatórios mensais, CSV e histórico. Esta entrega ficou sem testes por orientação do proprietário.
 - A confirmação manual registra o recebimento, ativa a assinatura e avança o vencimento em um mês. Não cria o banco automaticamente. Hotéis pendentes com assinatura ativa aparecem como aguardando implantação. A central mostra a situação da fila automática e permite retomar falhas.
 - Cancelar contrato encerra cobranças pendentes e suspende um hotel ativo. A reativação exige banco já implantado, assinatura ativa, pagamento confirmado e vencimento em dia. Estorno manual não transfere dinheiro e não suspende automaticamente o hotel. Se for a última mensalidade, reabre o vencimento e marca atraso.

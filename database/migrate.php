@@ -7,6 +7,19 @@ if (PHP_SAPI !== 'cli') {
 }
 require_once __DIR__ . '/demo.php';
 
+function migrarAdministrador(string $dir): void
+{
+    if (getenv('HPM_ADMIN_PASSWORD') === false) {
+        echo "002 - Cadastro opcional da central disponível em database/admin.ps1.\n";
+        return;
+    }
+    require_once __DIR__ . '/../config/primeiro_admin.php';
+    $criado = criarPrimeiroAdmin(conexaoAdministrativa($dir),
+        (string)getenv('HPM_ADMIN_NAME'), getenv('HPM_ADMIN_EMAIL') ?: 'erikprimao@gmail.com',
+        (string)getenv('HPM_ADMIN_CPF'), (string)getenv('HPM_ADMIN_PASSWORD'));
+    echo $criado ? "002 - Administrador geral criado.\n" : "002 - Administrador existente preservado.\n";
+}
+
 function salvarSegredo(string $path, string $value): void
 {
     $file = fopen($path, 'xb');
@@ -60,6 +73,7 @@ try {
         }
         conferirInstalacao($db, $dir);
         echo "001 - Instalação existente verificada. Nenhuma alteração.\n";
+        migrarAdministrador($dir);
         exit;
     }
 
@@ -91,6 +105,7 @@ try {
         ON `$pattern`.* TO 'hpm_ativador'@'localhost' WITH GRANT OPTION");
     conferirInstalacao($db, $dir);
     echo "001 - hotelpetmix, hotelpetmix_modelo e hpmdemo instalados e verificados.\n";
+    migrarAdministrador($dir);
 } catch (Throwable $e) {
     $message = $e instanceof PDOException
         ? 'Erro SQL ' . ($e->errorInfo[1] ?? $e->getCode()) . '. Confira a conexão, as permissões e a estrutura local.'

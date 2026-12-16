@@ -15,7 +15,19 @@ Com PHP no PATH, basta executar `php database/migrate.php`. O instalador usa a c
 
 Confira no [phpMyAdmin](http://localhost/phpmyadmin/) os bancos `hotelpetmix` (central e plano de R$ 29,90), `hotelpetmix_modelo` (referência) e `hpmdemo` (dados fictícios). A instalação cria as contas técnicas e grava senhas aleatórias em `C:\xampp\hotelpetmix-runtime\secrets`. Restrinja o acesso a essa pasta. A conta da fila pode criar usuários e administrar os bancos dos hotéis. Use este instalador somente no ambiente local.
 
-A migração inicial não instala o PHP, não cria login humano para o painel e não inicia o servidor nem a fila. Consulte [a memória do projeto](memoriaprojeto.md) para configurar o runtime e iniciar a aplicação.
+A migração inicial não instala o PHP e não inicia o servidor nem a fila. Consulte [a memória do projeto](memoriaprojeto.md) para configurar o runtime e iniciar a aplicação.
+
+### Primeiro administrador da central
+
+Para instalar com administrador ou concluir o cadastro em uma instalação existente, execute na raiz do projeto pelo PowerShell.
+
+```powershell
+.\database\admin.ps1 -Php C:\xampp\hotelpetmix-runtime\php\php.exe
+```
+
+Informe nome completo, CPF válido e senha de 12 a 72 bytes. Confirme o e-mail sugerido com Enter ou digite outro. A senha fica oculta durante a digitação. O script chama a migração e limpa as variáveis de cadastro ao sair. Acesse [a central](http://127.0.0.1:8764/admin/central) com o servidor iniciado.
+
+Para automatizar, forneça `HPM_ADMIN_NAME`, `HPM_ADMIN_CPF`, `HPM_ADMIN_PASSWORD` e, opcionalmente, `HPM_ADMIN_EMAIL` ao processo PHP. Sem a variável de senha, a etapa 002 é pulada. Uma conta administrativa existente nunca é substituída. As contas dos hotéis são independentes.
 
 ### Reexecução e recuperação
 
