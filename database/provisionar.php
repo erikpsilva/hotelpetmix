@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+function instalarEstrutura(PDO $db): void
+{
+    [$tables, $triggers] = explode('DELIMITER $$', file_get_contents(__DIR__ . '/hotel.sql'));
+    foreach (array_merge(explode(';', $tables), explode('$$', explode('DELIMITER ;', $triggers)[0])) as $statement) {
+        if (trim($statement) !== '') {
+            $db->exec($statement);
+        }
+    }
+}
+
+function provisionar(PDO $db, int $hotelId, string $secrets): void
+{
+    $lock = 'hotelpetmix:' . $hotelId;
+    if (!$db->query("SELECT GET_LOCK('$lock', 5)")->fetchColumn()) {
+        throw new RuntimeException('Ativação em andamento.');
+    }
+    try {
+        $query = $db->prepare("SELECT h.nome, h.chave_banco, h.estado
+            FROM hoteis h JOIN assinaturas a ON a.hotel_id=h.id
+            JOIN pagamentos p ON p.assinatura_id=a.id
+            WHERE h.id=? AND h.estado IN ('pendente','ativo')
+            AND a.estado='ativa' AND p.estado='confirmado' AND p.valor=a.valor_mensal
+            LIMIT 1");
+        $query->execute([$hotelId]);
+        $hotel = $query->fetch(PDO::FETCH_ASSOC);
+        if (!$hotel) {
+            throw new RuntimeException('Hotel sem assinatura ativa e pagamento confirmado.');
+        }
+        if ($hotel['estado'] === 'ativo') {
+            return;
+        }
+        $key = $hotel['chave_banco'] ?? bin2hex(random_bytes(16));
+        if (!preg_match('/^[a-f0-9]{32}$/D', $key)) {
+            throw new RuntimeException('Identificador inválido.');
+        }
+        $db->prepare('UPDATE hoteis SET chave_banco=? WHERE id=?')->execute([$key, $hotelId]);
+        $name = 'hpm' . $key;
+        $user = substr($name, 0, 32);
+        $path = "$secrets/$key";
+        if (!is_file($path) && file_put_contents($path, bin2hex(random_bytes(32)), LOCK_EX) === false) {
+            throw new RuntimeException('Não foi possível criar a credencial.');
+        }
+        $password = file_get_contents($path);
+        if (!$password || !ctype_xdigit($password) || strlen($password)!==64) {
+            throw new RuntimeException('Credencial inválida.');
+        }
+        $db->exec("CREATE DATABASE IF NOT EXISTS $name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $db->exec("USE $name");
+        instalarEstrutura($db);
+        $db->prepare('INSERT IGNORE INTO site (titulo) VALUES (?)')->execute([$hotel['nome']]);
+        $db->exec("CREATE USER IF NOT EXISTS '$user'@'localhost' IDENTIFIED BY '$password'");
+        $db->exec("GRANT SELECT ON $name.* TO '$user'@'localhost'");
+        foreach ($db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
+            if ($table !== 'pernoites') {
+                $db->exec("GRANT INSERT,UPDATE,DELETE ON $name.`$table` TO '$user'@'localhost'");
+            }
+        }
+        $activate = $db->prepare("UPDATE hotelpetmix.hoteis h SET estado='ativo', ativado_em=NOW()
+            WHERE h.id=? AND h.estado='pendente' AND EXISTS (
+                SELECT 1 FROM hotelpetmix.assinaturas a JOIN hotelpetmix.pagamentos p ON p.assinatura_id=a.id
+                WHERE a.hotel_id=h.id AND a.estado='ativa' AND p.estado='confirmado' AND p.valor=a.valor_mensal)");
+        $activate->execute([$hotelId]);
+        if (!$activate->rowCount()) {
+            throw new RuntimeException('A situação do contrato mudou durante a ativação.');
+        }
+    } finally {
+        $db->exec('USE hotelpetmix');
+        $db->query("SELECT RELEASE_LOCK('$lock')")->fetchColumn();
+    }
+}
+
+function conexaoAdministrativa(string $secrets): PDO
+{
+    $config = parse_ini_file("$secrets/admin.cnf", false, INI_SCANNER_RAW);
+    return new PDO('mysql:host=127.0.0.1;port=3307;dbname=hotelpetmix;charset=utf8mb4',
+        $config['user'], $config['password'], [PDO::ATTR_EMULATE_PREPARES => false]);
+}
+
+if (realpath($argv[0]) === __FILE__) {
+    $id = filter_var($argv[1] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$id) {
+        exit("Informe o ID do hotel.\n");
+    }
+    $secrets = dirname(__DIR__, 3) . '/hotelpetmix-runtime/secrets';
+    provisionar(conexaoAdministrativa($secrets), $id, $secrets);
+    echo "Hotel ativo.\n";
+}

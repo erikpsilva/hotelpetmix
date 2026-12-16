@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+validateHotelSession();
 if (empty($_SESSION['usuario'])) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Não autenticado.']);

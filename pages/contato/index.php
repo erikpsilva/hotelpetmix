@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>PetMix - Contato</title>
+<title>HotelPetMix - Contato</title>
 
 <?php include ROOT . '/includes/assets.php';?>
 

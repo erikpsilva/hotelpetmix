@@ -46,6 +46,8 @@ if (!$usuario || !password_verify($senha, $usuario['senha'])) {
 }
 
 unset($usuario['senha']);
+session_regenerate_id(true);
+$usuario['hotel'] = hotelSubdomain() ?? '';
 
 $_SESSION['usuario'] = $usuario;
 

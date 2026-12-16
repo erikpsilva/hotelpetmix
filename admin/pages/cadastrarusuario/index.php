@@ -8,7 +8,7 @@ if ($_SESSION['usuario']['nivel_acesso'] !== 'admin') {
 <!DOCTYPE html>
 <html>
 <head>
-<title>PetMix - Admin - Cadastro de Usuários</title>
+<title>HotelPetMix - Admin - Cadastro de Usuários</title>
 <?php include ROOT . '/admin/includes/assets.php'; ?>
 </head>
 <body>

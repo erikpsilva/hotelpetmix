@@ -1,11 +1,15 @@
 <?php
 
-$ALLOWED_ORIGINS = [
+require_once __DIR__ . '/database.php';
+$slug = hotelSubdomain();
+$ALLOWED_ORIGINS = $slug !== null ? ["https://$slug.hotelpetmix.com.br"] : [
+    'https://admin.hotelpetmix.com.br',
     'http://localhost',
     'http://localhost:3000',
     'http://127.0.0.1',
     'http://127.0.0.1:3000',
-    'https://www.meusite.com.br',
+    'http://127.0.0.1:8764',
+    'https://hotelpetmix.com.br',
 ];
 
 function validateApiAccess(array $allowedOrigins): void {

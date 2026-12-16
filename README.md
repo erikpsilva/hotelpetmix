@@ -1,1 +1,1 @@
-# PetMix
+# HotelPetMix

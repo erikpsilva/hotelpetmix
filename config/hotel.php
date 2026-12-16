@@ -1,0 +1,59 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('ROOT')) exit;
+header('Cache-Control: private, no-store');
+header('X-Content-Type-Options: nosniff');
+if ($panel && !$demo) {
+    require ROOT . '/admin/includes/auth_check.php';
+}
+$db = $demo ? new PDO('mysql:host=127.0.0.1;port=3307;dbname=hpmdemo;charset=utf8mb4', 'hpmdemo',
+    file_get_contents(dirname(ROOT, 2) . '/hotelpetmix-runtime/secrets/demo-password'),
+    [PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]) : getDbConnection();
+
+function rows(string $sql, array $args=[]): array {
+    global $db;
+    $stmt=$db->prepare($sql);
+    $stmt->execute($args);
+    return $stmt->columnCount() ? $stmt->fetchAll() : [];
+}
+function esc(mixed $value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+function brl($value): string {
+    return 'R$ '.number_format((float)$value,2,',','.');
+}
+$site=rows('SELECT * FROM site WHERE id=1')[0];
+date_default_timezone_set($site['fuso']);
+$today=date('Y-m-d');
+$publicUrl=BASE_URL.($demo?'/demo':'/');
+$adminUrl=BASE_URL.($demo?'/admin/demo':'/admin/inicio');
+$week=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+$preview=false;
+if (!$panel && !$site['publicado']) {
+    session_start();
+    validateHotelSession();
+    if (!$demo && empty($_SESSION['usuario'])) {
+        http_response_code(404);
+        exit('Página em preparação.');
+    }
+    $preview=true;
+}
+$mediaDir=dirname(ROOT,2).'/hotelpetmix-runtime/media/'.$db->query('SELECT DATABASE()')->fetchColumn();
+if (isset($_GET['imagem'])) {
+    $file=(string)$_GET['imagem'];
+    $linked=rows('SELECT id FROM fotos WHERE arquivo=? UNION SELECT id FROM site WHERE logo=?',[$file,$file]);
+    if ($panel && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=?',[$file]);
+    if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D',$file,$match) || !is_file("$mediaDir/$file")
+        || !$linked) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: image/'.($match[1]==='jpg'?'jpeg':$match[1]));
+    readfile("$mediaDir/$file");
+    exit;
+}
+$species=rows('SELECT * FROM especies ORDER BY id');
+$hours=rows('SELECT * FROM horarios ORDER BY dia_semana');
+$services=rows('SELECT * FROM servicos ORDER BY id');
+$photos=rows('SELECT * FROM fotos ORDER BY ordem,id');

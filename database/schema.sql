@@ -1,17 +1,17 @@
 -- ============================================================================
--- Banco de dados: petmix
--- Estrutura de controle de usuarios do painel administrativo.
+-- Banco de dados: hotelpetmix
+-- Central da plataforma. Cada estabelecimento recebe uma base hotel.sql.
 -- Uso: mysql -u root < database/schema.sql
 -- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS `petmix`
+CREATE DATABASE IF NOT EXISTS `hotelpetmix`
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE `petmix`;
+USE `hotelpetmix`;
 
 CREATE TABLE IF NOT EXISTS `admin_usuarios` (
-    `id`            INT(11)      NOT NULL AUTO_INCREMENT,
+    `id`            INT      NOT NULL AUTO_INCREMENT,
     `nome_completo` VARCHAR(150) NOT NULL,
     `email`         VARCHAR(150) NOT NULL,
     `cpf`           VARCHAR(11)  NOT NULL,
@@ -23,3 +23,74 @@ CREATE TABLE IF NOT EXISTS `admin_usuarios` (
     UNIQUE KEY `email` (`email`),
     UNIQUE KEY `cpf` (`cpf`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS planos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    codigo VARCHAR(40) NOT NULL UNIQUE,
+    nome VARCHAR(100) NOT NULL,
+    mensalidade DECIMAL(10,2) NOT NULL CHECK (mensalidade > 0),
+    ativo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+INSERT INTO planos (codigo, nome, mensalidade)
+SELECT 'completo', 'HotelPetMix completo', 29.90
+WHERE NOT EXISTS (SELECT 1 FROM planos WHERE codigo = 'completo');
+
+CREATE TABLE IF NOT EXISTS hoteis (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(150) NOT NULL,
+    subdominio VARCHAR(63) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+    responsavel VARCHAR(150) NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    documento VARCHAR(14),
+    telefone VARCHAR(15),
+    estado ENUM('pendente','ativo','suspenso','cancelado') NOT NULL DEFAULT 'pendente',
+    chave_banco CHAR(32) CHARACTER SET ascii UNIQUE,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    ativado_em DATETIME,
+    CHECK (REGEXP_LIKE(subdominio, '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$', 'c')),
+    CHECK (subdominio NOT IN ('www','admin','api','mail','app','login','ftp')),
+    CHECK (documento REGEXP '^([0-9]{11}|[0-9]{14})$'),
+    CHECK (estado <> 'ativo' OR (chave_banco IS NOT NULL AND ativado_em IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS assinaturas (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    hotel_id BIGINT UNSIGNED NOT NULL,
+    plano_id INT UNSIGNED NOT NULL,
+    valor_mensal DECIMAL(10,2) NOT NULL CHECK (valor_mensal > 0),
+    estado ENUM('pendente','ativa','atrasada','cancelada') NOT NULL DEFAULT 'pendente',
+    inicio DATE,
+    proximo_vencimento DATE,
+    fim DATE,
+    referencia_externa VARCHAR(160) UNIQUE,
+    hotel_ativo BIGINT UNSIGNED GENERATED ALWAYS AS (IF(estado='ativa',hotel_id,NULL)) STORED UNIQUE,
+    FOREIGN KEY (hotel_id) REFERENCES hoteis(id),
+    FOREIGN KEY (plano_id) REFERENCES planos(id),
+    CHECK (fim IS NULL OR fim >= inicio)
+);
+
+CREATE TABLE IF NOT EXISTS pagamentos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    assinatura_id BIGINT UNSIGNED NOT NULL,
+    provedor VARCHAR(60) NOT NULL,
+    referencia VARCHAR(160) NOT NULL,
+    valor DECIMAL(10,2) NOT NULL CHECK (valor > 0),
+    estado ENUM('pendente','confirmado','recusado','estornado','cancelado') NOT NULL DEFAULT 'pendente',
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    confirmado_em DATETIME,
+    UNIQUE (provedor, referencia),
+    FOREIGN KEY (assinatura_id) REFERENCES assinaturas(id),
+    CHECK (estado <> 'confirmado' OR confirmado_em IS NOT NULL)
+);
+
+CREATE TABLE IF NOT EXISTS eventos_pagamento (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    pagamento_id BIGINT UNSIGNED NOT NULL,
+    provedor VARCHAR(60) NOT NULL,
+    evento_externo VARCHAR(160) NOT NULL,
+    recebido_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    processado_em DATETIME,
+    UNIQUE (provedor, evento_externo),
+    FOREIGN KEY (pagamento_id) REFERENCES pagamentos(id)
+);

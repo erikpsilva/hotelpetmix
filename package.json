@@ -1,8 +1,8 @@
 {
   "type": "module",
-  "name": "petmix",
+  "name": "hotelpetmix",
   "version": "1.0.0",
-  "description": "PetMix",
+  "description": "HotelPetMix",
   "scripts": {
     "dev": "gulp"
   },

@@ -27,7 +27,7 @@ const compileLessAdmin = () =>
 // Inicia o BrowserSync como proxy do XAMPP
 const serve = (done) => {
     bs.init({
-        proxy: 'localhost/petmix',
+        proxy: 'localhost/hotelpetmix',
         open: true,
         notify: false,
     });

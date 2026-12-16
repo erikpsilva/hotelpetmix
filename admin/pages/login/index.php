@@ -1,5 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
+validateHotelSession();
 if (!empty($_SESSION['usuario'])) {
     header('Location: ' . BASE_URL . '/admin/inicio');
     exit;
@@ -8,7 +9,7 @@ if (!empty($_SESSION['usuario'])) {
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<title>PetMix - Admin - Login</title>
+<title>HotelPetMix - Admin - Login</title>
 
 <?php include ROOT . '/admin/includes/assets.php';?>
 
