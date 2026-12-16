@@ -1,1 +1,22 @@
 # HotelPetMix
+
+## Instalar os bancos no XAMPP local
+
+1. Coloque o projeto em `C:\xampp\htdocs\hotelpetmix`, diretamente em `htdocs`, para que as credenciais fiquem fora da pasta pública.
+2. Inicie **MySQL** no painel do XAMPP. A instalação usa o MariaDB local em `127.0.0.1:3306` e PHP CLI 8.3 ou superior com `pdo_mysql`.
+3. No PowerShell, execute na raiz do projeto com o PHP do ambiente HotelPetMix ou ajuste o caminho para seu PHP.
+
+```powershell
+Set-Location C:\xampp\htdocs\hotelpetmix
+& C:\xampp\hotelpetmix-runtime\php\php.exe database\migrate.php
+```
+
+Com PHP no PATH, basta executar `php database/migrate.php`. O instalador usa a conta local `root` sem senha por padrão. Se o XAMPP tiver senha ou outra conta administrativa, defina `HPM_INSTALL_USER` e `HPM_INSTALL_PASSWORD` apenas na sessão do instalador. A conta precisa poder consultar usuários, criar bancos, tabelas, rotinas, gatilhos e usuários e conceder as permissões necessárias.
+
+Confira no [phpMyAdmin](http://localhost/phpmyadmin/) os bancos `hotelpetmix` (central e plano de R$ 29,90), `hotelpetmix_modelo` (referência) e `hpmdemo` (dados fictícios). A instalação cria as contas técnicas e grava senhas aleatórias em `C:\xampp\hotelpetmix-runtime\secrets`. Restrinja o acesso a essa pasta. A conta da fila pode criar usuários e administrar os bancos dos hotéis. Use este instalador somente no ambiente local.
+
+A migração inicial não instala o PHP, não cria login humano para o painel e não inicia o servidor nem a fila. Consulte [a memória do projeto](memoriaprojeto.md) para configurar o runtime e iniciar a aplicação.
+
+### Reexecução e recuperação
+
+Em uma instalação completa, o comando verifica a estrutura e as conexões sem recriar os bancos. Se encontrar apenas parte dos bancos, usuários ou arquivos de credenciais, ele interrompe a execução. Alterações de estrutura no MariaDB podem persistir após uma falha. Preserve os dados e as credenciais, confira o erro e restaure o conjunto a partir de backup quando necessário. A migração inicial não atualiza bancos antigos nem modifica hotéis já contratados.

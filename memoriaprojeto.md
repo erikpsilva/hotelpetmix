@@ -51,6 +51,12 @@ O proprietário informou que fará os testes. Não executar baterias de testes o
 - `npm run dev` usa Gulp e BrowserSync com proxy `localhost/hotelpetmix`. Não equivale ao servidor dedicado em 8764. A home comercial carrega `styles/style.min.css` compilado de `styles/style.min.less`, que importa `pages/inicio/home.less`. As telas novas carregam CSS/JS próprios diretamente. Não há script `npm run build` neste projeto.
 - Formatar moeda em pt-BR, valores monetários em DECIMAL no MySQL e centavos nos cálculos sensíveis. Usar datas `Y-m-d` internamente. O fuso padrão é `America/Sao_Paulo` e o site resolve o fuso do hotel.
 
+### Instalação inicial em outra máquina
+
+Com o MySQL do XAMPP ativo, executar `php database/migrate.php` na raiz do projeto. O [README](README.md) detalha os pré-requisitos e as variáveis de instalação. A migração 001 aplica `schema.sql`, reutiliza `instalarEstrutura()` de `provisionar.php` e chama `instalarDemo()` de `demo.php`. Cria três bancos, as contas técnicas e os arquivos de credenciais fora de htdocs. Não versionar esses arquivos. O instalador não cria um administrador humano.
+
+A reexecução confere uma instalação completa sem inserir a demonstração novamente. Se encontrar instalação parcial, interrompe para revisão. Mudanças futuras em tabelas existentes exigem migrações incrementais próprias. Validamos a instalação limpa, a reexecução, o bloqueio de instalação parcial e o teste de dois hotéis em MariaDB isolado.
+
 ### Migração local concluída em 16/12/2026
 
 O HotelPetMix passou do MySQL 8.4 dedicado para o MariaDB 10.4.32 do XAMPP, junto aos outros projetos. A instância da porta 3307 foi desligada. Os dados originais e o backup ficaram fora do repositório. A cópia antiga não recebe novas gravações.
@@ -197,6 +203,6 @@ O script atual lê SQL por separação de comandos e delimitadores. Preservar co
 - Gateway real, confirmação por evento autenticado, renovação recorrente, inadimplência e política de suspensão automática. Preservar o simulador apenas no desenvolvimento.
 - Recuperação de senha, notificações e boas-vindas por e-mail, possíveis integrações com WhatsApp, termos de uso, privacidade, gestão de backups e revisão antes de publicar.
 - Melhorias cogitadas para os hotéis incluem relatórios de ocupação e financeiro, histórico detalhado por pet, vacinação e medicamentos. Não assumir que já estão prontas ou que fazem parte do checkout.
-- O projeto contém `database/testar.php` para verificações locais com bancos temporários, `database/demo.php` para criação inicial da demonstração e `database/provisionar.php` para implantação. Esses scripts alteram o ambiente. Não tratá-los como consultas de leitura nem executar novamente a demo sobre um banco existente.
+- O projeto contém `database/testar.php` para verificações locais com bancos temporários, `database/migrate.php` para instalação inicial incluindo a demonstração e `database/provisionar.php` para implantação. Esses scripts alteram o ambiente. Não tratá-los como consultas de leitura nem executar novamente a demo sobre um banco existente.
 - Verificações anteriores cobriram parte do isolamento, regras de reserva e fluxo do tutor. Isso não comprova o estado de uma versão nova. O proprietário prefere realizar os testes. A central e o checkout local ainda precisam da sua validação.
 - Atualizar esta memória quando solicitado, distinguindo decisões do proprietário, funcionalidades entregues, propostas técnicas e pendências. Nunca incluir senhas, chaves, tokens, documentos pessoais reais ou dados de clientes.
