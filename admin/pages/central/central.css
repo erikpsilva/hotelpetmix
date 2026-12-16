@@ -208,3 +208,15 @@ dialog .actions {
 .drill {
   margin-right: 12px;
 }
+
+#content .demo-pay {
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:18px; padding:24px; margin-bottom:22px;
+  background:#effaf6; border:1px solid #b5ded1; border-radius:18px;
+}
+.demo-pay small { color:#126552; font-weight:800; letter-spacing:.09em }
+.demo-pay h2 { margin:8px 0 }
+.demo-pay h2 span { font-size:13px; border-radius:20px; background:white; padding:5px 10px; vertical-align:middle }
+.demo-pay p { max-width:58ch; line-height:1.5; margin:0 }
+.demo-pay form { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+.demo-pay a.primary { display:inline-flex; align-items:center; text-decoration:none; padding:12px 18px; border-radius:12px }

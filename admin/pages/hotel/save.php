@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 if (!defined('ROOT') || !$panel) exit;
 require_once ROOT . '/config/forms.php';
+require_once ROOT . '/config/documentos.php';
 function saveHotel(PDO $db, string $today): void {
     global $hours;
     $action=field('action');
@@ -24,7 +25,17 @@ function saveHotel(PDO $db, string $today): void {
             $id=1;
             if (!empty($_FILES['logo']['name'])) $values['logo']=uploadImage('logo');
         }
-        if ($action==='tutores') ensure((bool)filter_var($values['email'], FILTER_VALIDATE_EMAIL),'E-mail inválido.');
+        if ($action==='tutores') {
+            ensure((bool)filter_var($values['email'], FILTER_VALIDATE_EMAIL),'E-mail inválido.');
+            $values['cpf']=soDigitos((string)$values['cpf']);
+            $values['telefone']=soDigitos((string)$values['telefone']);
+            ensure(cpfValido($values['cpf']),'CPF inválido. Confira os números.');
+            ensure(telefoneValido($values['telefone']),'Informe um telefone válido com DDD.');
+        }
+        if ($action==='site' && $values['whatsapp']!==null) {
+            $values['whatsapp']=soDigitos($values['whatsapp']);
+            ensure(whatsappValido($values['whatsapp']),'Informe o WhatsApp com DDI, DDD e número.');
+        }
         if ($action==='pets' && !empty($_FILES['foto']['name'])) $values['foto']=uploadImage('foto');
         if ($action==='pets') ensure(!$values['nascimento'] || $values['nascimento']<=$today,'Nascimento inválido.');
         if ($action==='financeiro') {

@@ -426,9 +426,9 @@ function openForm(key, id) {
     case "tutores":
       body =
         input("nome", "Nome completo") +
-        input("cpf", "CPF · 11 dígitos") +
+        input("cpf", "CPF") +
         input("email", "E-mail", "email") +
-        input("telefone", "Telefone com DDD · apenas números", "tel") +
+        input("telefone", "Telefone com DDD", "tel") +
         input("nascimento", "Nascimento", "date");
       if (id && !r.tem_conta && d.write) body+='<button type="button" id="invite">Gerar código de primeiro acesso</button><p id="inviteResult"></p>';
       break;
@@ -499,7 +499,7 @@ function openForm(key, id) {
         input("endereco", "Endereço", "text", false) +
         input(
           "whatsapp",
-          "WhatsApp com DDI e DDD · apenas números",
+          "WhatsApp com DDI e DDD",
           "tel",
           false,
         ) +

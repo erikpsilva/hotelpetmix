@@ -122,6 +122,17 @@ echo button('cancelar','Cancelar',['id'=>$c['id'],'alvo'=>$c['nome']]);
 endif ?></td></tr>
 <?php endforeach; tableEnd();
 elseif ($page==='pagamentos' || ($page==='inicio' && $hotels)):
+if ($page==='pagamentos' && pagamentoDemoLocal()):
+    $demoAtivo=(bool)queryCentral("SELECT pagamento_demo FROM planos WHERE codigo='completo'")->fetchColumn(); ?>
+<section class="demo-pay">
+<div><small><i class="fa-solid fa-flask"></i> TESTE LOCAL</small>
+<h2>Pagamento demo <span><?=$demoAtivo?'Ativo':'Inativo'?></span></h2>
+<p>Simule uma compra pelo botão Contratar. A aprovação cria um hotel de teste com painel e banco próprios, sem cobrança nem receita real.</p></div>
+<form method="post"><?php fields('pagamento_demo') ?>
+<button name="ativo" value="<?=$demoAtivo?'0':'1'?>"><?=$demoAtivo?'Desativar':'Ativar'?> demo</button>
+<?php if ($demoAtivo): ?><a class="primary" href="<?=h(BASE_URL)?>/contratar">Contratar →</a><?php endif ?>
+</form></section>
+<?php endif;
 tableStart($page==='inicio'?'Últimos pagamentos':'Pagamentos',['Hotel','Referência','Vencimento','Valor','Situação','Recebido em','Ações'],button('pagamento','+ Nova cobrança'));
 foreach ($page==='inicio'?array_slice($payments,0,5):$payments as $p): ?>
 <tr><td><?=h($p['nome'])?></td><td><?=h($p['referencia'])?><small><?=h($p['provedor'])?></small></td>

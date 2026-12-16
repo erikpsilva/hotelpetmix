@@ -4,7 +4,7 @@ Atualização em 16/12/2026 · Documento de continuidade para quem for trabalhar
 
 **Regra do proprietário — Contratar abre o fluxo no próprio site.** Nunca encaminhar a venda da plataforma para o WhatsApp. O WhatsApp cadastrado pelo estabelecimento continua sendo um contato opcional para tutores.
 
-A contratação local com pagamento fictício foi implementada depois do commit `ced61c9`. O proprietário fará a validação. A seção 7 descreve as decisões da implementação e o roteiro de aceite. Gateway real, publicação e DNS ainda não foram configurados.
+A contratação local com pagamento demo foi verificada por HTTP até o login no hotel criado. A validação visual pelo proprietário continua pendente. A seção 7 descreve as decisões da implementação e o roteiro de aceite. Gateway real, publicação e DNS ainda não foram configurados.
 
 ## 1. Produto e decisões do proprietário
 
@@ -55,6 +55,8 @@ O proprietário informou que fará os testes. Não executar baterias de testes o
 
 Com o MySQL do XAMPP ativo, executar `php database/migrate.php` na raiz do projeto. O [README](README.md) detalha os pré-requisitos e as variáveis de instalação. A migração 001 aplica `schema.sql`, reutiliza `instalarEstrutura()` de `provisionar.php` e chama `instalarDemo()` de `demo.php`. Cria três bancos, as contas técnicas e os arquivos de credenciais fora de htdocs. Não versionar esses arquivos. A etapa 002 opcional cria o primeiro administrador da central. Executar `database/admin.ps1` conforme o README para fornecer os dados localmente. Nunca versionar a senha, o hash ou o CPF.
 
+A etapa 003 torna o CPF opcional para o administrador geral cadastrado via CLI e adiciona `planos.pagamento_demo` à central. O cadastro web e os dados de contratantes e tutores continuam exigindo CPF.
+
 A reexecução confere uma instalação completa sem inserir a demonstração novamente. Se encontrar instalação parcial, interrompe para revisão. Mudanças futuras em tabelas existentes exigem migrações incrementais próprias. Validamos a instalação limpa, a reexecução, o bloqueio de instalação parcial e o teste de dois hotéis em MariaDB isolado.
 
 ### Migração local concluída em 16/12/2026
@@ -92,6 +94,12 @@ O HotelPetMix passou do MySQL 8.4 dedicado para o MariaDB 10.4.32 do XAMPP, junt
 - A demonstração usa `hpmdemo`, dados fictícios e rotas especiais só no servidor local em loopback. `/admin/demo` permite edição sem login. Nunca reutilizar esse acesso para hotéis contratados ou expor a demonstração administrativa em produção.
 - A home comercial tem preço, benefícios, FAQ e uma agenda ilustrativa com números fixos. Todos os botões de contratação levam a [Contratar](http://127.0.0.1:8764/contratar). A agenda do site do estabelecimento consulta dados reais do banco correspondente.
 - Logo e imagens em `images/logo.png`, `admin/images/logo.png`, `images/hospedes.png` e `images/quintal.png`.
+
+### Máscaras e validações compartilhadas
+
+- `scripts/campos.js` aplica máscaras de CPF, CNPJ, telefone, WhatsApp e CEP. Em formulários dinâmicos, chamar `window.HotelPetMixCampos?.preparar(form)` depois de preencher os campos.
+- `config/documentos.php` concentra funções PHP para normalizar os dígitos, validar CPF e CNPJ numéricos, verificar telefone brasileiro com DDD e conferir o comprimento do WhatsApp com DDI (12 a 15 dígitos). Manter a validação do servidor mesmo quando houver máscara no navegador.
+- Conferir essas regras ao alterar os cadastros da central, do painel do hotel, dos tutores, da contratação ou dos serviços administrativos de usuários. A exceção de CPF vazio da etapa 003 é exclusiva do primeiro administrador geral via CLI.
 
 ## 4. Regras da plataforma e da central
 
@@ -178,13 +186,20 @@ O script atual lê SQL por separação de comandos e delimitadores. Preservar co
 
 ### Fluxo implementado
 
-1. Todos os botões Contratar da home levam a `/contratar`. O preço vem do plano completo ativo. O simulador só opera pelo servidor PHP local em `127.0.0.1:8764`, fora da demonstração de hotel e dos subdomínios.
+1. Todos os botões Contratar da home levam a `/contratar`. O preço vem do plano completo ativo. O simulador opera em loopback pelo Apache em `localhost/hotelpetmix` e pelo servidor PHP em `127.0.0.1:8764`. O controle em Central → Pagamentos inicia ativo e registra alterações no histórico. A aprovação confere o modo novamente sob bloqueio do plano. O painel do hotel usa a porta 8764 também para compras iniciadas pelo Apache.
 2. `pages/contratar/index.php`, `checkout.php`, `checkout.js` e `style.css` controlam o formulário, a disponibilidade do subdomínio, revisão, pagamento e andamento. Dados solicitados incluem nome do hotel, responsável, CPF, telefone, e-mail e senha com confirmação. Apenas o hash da senha vai para o pedido.
 3. A tabela central `contratacoes` está em `database/schema.sql`. Para bases existentes, aplicar `database/contratacao.sql`, já aplicada neste ambiente. O pedido é vinculado à sessão. O endereço é reservado por 30 minutos. Pedidos não pagos expirados são removidos pelo processador. Recusa permite tentar de novo. Cancelamento libera o endereço.
 4. Aprovação simulada grava em transação hotel pendente, assinatura ativa, primeiro pagamento confirmado com provedor `simulado`, evento único e pedido pago. A sessão, o ID do pedido, o bloqueio de linha e as referências únicas protegem contra duplicidade. Não há cartão, transação bancária, renovação automática ou gateway real.
 5. `database/ativar_pedidos.php` é um processo PHP CLI contínuo iniciado pelo `iniciar.cmd` do runtime. Reutiliza `database/provisionar.php`. Verifica a fila, cria o banco e a conta técnica, conecta com ela, inclui o administrador local e limpa o hash temporário ao concluir. Falhas têm novas tentativas, depois podem ser retomadas na tela do pedido ou na central sem cobrar de novo. Se o pedido ficar pendente, conferir se o processo está rodando e se o runtime instalado foi atualizado. Não disponibilizar o arquivo administrativo como endpoint.
 6. O acesso local usa `http://127.0.0.1:8764/h/<subdominio>/`, com `admin` e `tutor` abaixo dessa raiz. O roteador local define o hotel e separa os cookies de sessão por caminho e nome. O administrador entra por `admin/pages/login/hotel.php` com o e-mail e a senha escolhidos. O painel orienta a configurar vagas, diárias, horários e personalizar o site. O site em rascunho exibe uma página de preparação para visitantes. Não usar `/admin/demo` para acessar uma contratação.
 7. Para produção será necessário configurar DNS curinga, HTTPS, isolamento de credenciais, execução da fila, domínio, hospedagem e provedor real com eventos autenticados e idempotentes. Não liberar o simulador local em produção. A área de contato do hotel pode ter WhatsApp, mas a contratação deve continuar dentro do site.
+
+### Acesso local e pagamento demo
+
+- O administrador geral já foi criado nesta máquina. O login foi confirmado na [central do XAMPP](http://localhost/hotelpetmix/admin/central). O cadastro inicial pelo navegador só aparece no servidor PHP na porta 8764 quando ainda não existe administrador. Em outra máquina, seguir o README. A conta local e a senha não acompanham o Git.
+- Em instalações existentes, executar `php database/migrate.php` antes de abrir o checkout. A etapa 003 é aplicada antes do cadastro opcional da etapa 002. Reexecutar a migração preserva a opção de pagamento já gravada.
+- Em **Pagamentos → Pagamento demo**, o administrador pode ativar, desativar e abrir a [contratação](http://localhost/hotelpetmix/contratar). A função `pagamentoDemoLocal()` em `config/database.php` limita a simulação ao acesso local. Desativar impede novas aprovações e preserva o acesso a pedidos já pagos. Nenhum valor é cobrado. Os hotéis gerados persistem até a remoção explícita.
+- Verificação em 16/12/2026 por HTTP com dados fictícios. O cadastro passou pela revisão, a aprovação gravou o pagamento como confirmado com provedor `simulado`, a fila concluiu o pedido e o login do hotel chegou a `/admin/inicio`. O hotel temporário e seus recursos foram removidos. Ainda falta conferir visualmente o controle de ativação e testar a desativação com um pedido aberto.
 
 ### Critérios para o proprietário validar
 

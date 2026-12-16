@@ -2,7 +2,7 @@ param([string]$Php = 'php')
 $ErrorActionPreference = 'Stop'
 try {
     $env:HPM_ADMIN_NAME = Read-Host 'Nome completo'
-    $env:HPM_ADMIN_CPF = Read-Host 'CPF'
+    $env:HPM_ADMIN_CPF = Read-Host 'CPF (opcional para administrador geral)'
     $env:HPM_ADMIN_EMAIL = Read-Host 'E-mail (Enter para erikprimao@gmail.com)'
     $senha = Read-Host 'Senha do administrador' -AsSecureString
     if (!$senha.Length) { throw 'Informe a senha.' }

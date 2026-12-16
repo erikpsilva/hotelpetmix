@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 if (!defined('ROOT')) exit;
+require_once ROOT.'/config/documentos.php';
 
 function queryCentral(string $sql, array $params=[]): PDOStatement
 {
@@ -60,13 +61,23 @@ function saveCentral(string $action): string
     global $db,$today;
     $id=(int)field('id');
     switch ($action) {
+        case 'pagamento_demo':
+            ensure(pagamentoDemoLocal(), 'Disponível apenas no ambiente local.');
+            $valor=field('ativo');
+            ensure(in_array($valor,['0','1'],true),'Opção inválida.');
+            $plano=firstRow("SELECT id FROM planos WHERE codigo='completo' FOR UPDATE");
+            ensure((bool)$plano,'Plano completo indisponível.');
+            queryCentral('UPDATE planos SET pagamento_demo=? WHERE id=?',[(int)$valor,$plano['id']]);
+            $texto=$valor==='1'?'Pagamento demo ativado.':'Pagamento demo desativado.';
+            recordAction($action,(int)$plano['id'],$texto);
+            return $texto;
         case 'hotel':
             $email=requiredField('email');
             ensure((bool)filter_var($email,FILTER_VALIDATE_EMAIL),'Confira o e-mail do hotel.');
             $phone=preg_replace('/\D/','',field('telefone'));
             $document=preg_replace('/\D/','',field('documento'));
-            ensure(!$phone || (strlen($phone)>=10 && strlen($phone)<=15),'Informe um telefone com DDD.');
-            ensure(!$document || in_array(strlen($document),[11,14],true),'Informe CPF ou CNPJ.');
+            ensure(!$phone || telefoneValido($phone),'Informe um telefone válido com DDD.');
+            ensure(!$document || documentoValido($document),'CPF ou CNPJ inválido. Confira os números.');
             $values=[requiredField('nome'),requiredField('responsavel'),$email,$phone?:null,$document?:null];
             if ($id) {
                 ensure((bool)firstRow('SELECT id FROM hoteis WHERE id=? FOR UPDATE',[$id]),'Hotel não encontrado.');

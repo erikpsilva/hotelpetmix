@@ -44,7 +44,8 @@ function tutorAction(): void
             ensure(mb_strlen(field('nome'))>=2 && validDay(field('nascimento')) && field('nascimento')<=$today,'Confira o nome e o nascimento.');
             $cpf=preg_replace('/\D/','',field('cpf'));
             $phone=preg_replace('/\D/','',field('telefone'));
-            ensure(strlen($cpf)===11 && strlen($phone)>=10 && strlen($phone)<=15,'Confira o CPF e telefone com DDD.');
+            ensure(cpfValido($cpf),'CPF inválido. Confira os números.');
+            ensure(telefoneValido($phone),'Informe um telefone válido com DDD.');
             rows('INSERT INTO tutores(nome,cpf,telefone,email,nascimento,senha_hash) VALUES(?,?,?,?,?,?)',
                 [field('nome'),$cpf,$phone,$email,field('nascimento'),password_hash($password,PASSWORD_DEFAULT)]);
             $id=(int)$db->lastInsertId();

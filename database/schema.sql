@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS `admin_usuarios` (
     `id`            INT      NOT NULL AUTO_INCREMENT,
     `nome_completo` VARCHAR(150) NOT NULL,
     `email`         VARCHAR(150) NOT NULL,
-    `cpf`           VARCHAR(11)  NOT NULL,
+    `cpf`           VARCHAR(11)  NULL,
     `nivel_acesso`  ENUM('admin','editor','leitor') NOT NULL DEFAULT 'leitor',
     `senha`         VARCHAR(255) NOT NULL,
     `created_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS planos (
     codigo VARCHAR(40) NOT NULL UNIQUE,
     nome VARCHAR(100) NOT NULL,
     mensalidade DECIMAL(10,2) NOT NULL CHECK (mensalidade > 0),
+    pagamento_demo BOOLEAN NOT NULL DEFAULT TRUE,
     ativo BOOLEAN NOT NULL DEFAULT TRUE
 );
 

@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+function pagamentoDemoLocal(): bool
+{
+    if (defined('LOCAL_HOTEL') || !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) return false;
+    $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    return (PHP_SAPI === 'cli-server' && $host === '127.0.0.1:8764')
+        || (PHP_SAPI === 'apache2handler' && $host === 'localhost'
+            && in_array($_SERVER['SERVER_ADDR'] ?? '', ['127.0.0.1','::1'], true));
+}
+
 function hotelSubdomain(): ?string
 {
     if (PHP_SAPI === 'cli-server' && defined('LOCAL_HOTEL')) return LOCAL_HOTEL;

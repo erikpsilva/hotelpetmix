@@ -7,8 +7,14 @@ if (PHP_SAPI !== 'cli') {
 }
 require_once __DIR__ . '/demo.php';
 
-function migrarAdministrador(string $dir): void
+function concluirMigracoes(PDO $db, string $dir): void
 {
+    // A central pode ser instalada antes do preenchimento do CPF do administrador.
+    if ($db->query("SHOW COLUMNS FROM hotelpetmix.admin_usuarios LIKE 'cpf'")->fetch()['Null'] === 'NO') {
+        $db->exec("ALTER TABLE hotelpetmix.admin_usuarios MODIFY cpf VARCHAR(11) NULL");
+    }
+    $db->exec("ALTER TABLE hotelpetmix.planos ADD COLUMN IF NOT EXISTS pagamento_demo BOOLEAN NOT NULL DEFAULT TRUE");
+    echo "003 - Configuração de pagamento demo verificada.\n";
     if (getenv('HPM_ADMIN_PASSWORD') === false) {
         echo "002 - Cadastro opcional da central disponível em database/admin.ps1.\n";
         return;
@@ -72,8 +78,8 @@ try {
             throw new RuntimeException('Instalação parcial ou nomes em uso. Confira bancos, usuários e arquivos em secrets. Nada foi sobrescrito.');
         }
         conferirInstalacao($db, $dir);
-        echo "001 - Instalação existente verificada. Nenhuma alteração.\n";
-        migrarAdministrador($dir);
+        echo "001 - Instalação existente verificada.\n";
+        concluirMigracoes($db, $dir);
         exit;
     }
 
@@ -105,7 +111,7 @@ try {
         ON `$pattern`.* TO 'hpm_ativador'@'localhost' WITH GRANT OPTION");
     conferirInstalacao($db, $dir);
     echo "001 - hotelpetmix, hotelpetmix_modelo e hpmdemo instalados e verificados.\n";
-    migrarAdministrador($dir);
+    concluirMigracoes($db, $dir);
 } catch (Throwable $e) {
     $message = $e instanceof PDOException
         ? 'Erro SQL ' . ($e->errorInfo[1] ?? $e->getCode()) . '. Confira a conexão, as permissões e a estrutura local.'

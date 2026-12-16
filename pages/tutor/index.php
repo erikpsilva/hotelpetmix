@@ -2,6 +2,7 @@
 declare(strict_types=1);
 if (!defined('ROOT') || !isset($account)) exit;
 require_once ROOT.'/config/forms.php';
+require_once ROOT.'/config/documentos.php';
 require_once ROOT.'/config/availability.php';
 require __DIR__.'/actions.php';
 
@@ -144,5 +145,6 @@ if (!$bookings): ?><p>Suas solicitações e estadias aparecerão aqui.</p><?php 
 </div><?php endforeach ?></section>
 <?php endif ?>
 </main>
+<script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=BASE_URL?>/pages/tutor/tutor.js"></script>
 </body></html>

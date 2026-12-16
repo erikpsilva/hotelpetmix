@@ -32,6 +32,7 @@ document.querySelectorAll("[data-open]").forEach((button) => {
       const input = form.elements.namedItem(key);
       if (input) input.value = value ?? "";
     }
+    window.HotelPetMixCampos?.preparar(form);
     dialog.querySelector(".target").textContent = values.alvo || "";
     if (dialog.id === "hotel") form.elements.subdominio.readOnly = !!values.id;
     if (dialog.id === "pagamento") contract.onchange();

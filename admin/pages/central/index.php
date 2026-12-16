@@ -137,6 +137,7 @@ if ($admin) {
 <?php require __DIR__.'/views.php'; ?>
 </div></main>
 <?php require __DIR__.'/dialogs.php'; ?>
+<script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/central/central.js"></script>
 <?php endif ?>
 </body></html>

@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
 header('Content-Type: application/json');
 
 require_once dirname(__FILE__, 3) . '/config/api_security.php';
+require_once dirname(__FILE__, 3) . '/config/documentos.php';
 
 validateApiAccess($ALLOWED_ORIGINS);
 
@@ -50,7 +51,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     exit;
 }
 
-if ($isAdmin && strlen($cpf) !== 11) {
+if ($isAdmin && !cpfValido($cpf)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'CPF inválido.']);
     exit;

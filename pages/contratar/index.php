@@ -10,10 +10,10 @@ require __DIR__.'/checkout.php';
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
 session_start();
-$simulation=PHP_SAPI==='cli-server' && $_SERVER['REMOTE_ADDR']==='127.0.0.1'
-    && $_SERVER['HTTP_HOST']==='127.0.0.1:8764' && !defined('LOCAL_HOTEL');
+$local=pagamentoDemoLocal();
 $db=getDbConnection();
-$plan=checkoutQuery("SELECT id,nome,mensalidade FROM planos WHERE ativo=1 AND codigo='completo'")->fetch();
+$plan=checkoutQuery("SELECT id,nome,mensalidade,pagamento_demo FROM planos WHERE ativo=1 AND codigo='completo'")->fetch();
+$simulation=$local && !empty($plan['pagamento_demo']);
 $_SESSION['checkout']??=['key'=>bin2hex(random_bytes(32)),'csrf'=>bin2hex(random_bytes(32))];
 $sessionKey=hash('sha256',$_SESSION['checkout']['key']);
 $csrf=$_SESSION['checkout']['csrf'];
@@ -35,7 +35,7 @@ if (isset($_GET['verificar']) && $simulation) {
 $error='';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
-        ensure($simulation,'A contratação simulada está disponível apenas no ambiente local.');
+        ensure($local && ($simulation || in_array(field('acao'),['retomar','novo','cancelar'],true)), 'Pagamento demo indisponível.');
         handleCheckout(field('acao'));
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
@@ -64,6 +64,7 @@ if (isset($_GET['status'])) {
 <title>Contratar | HotelPetMix</title>
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/contratar/style.css">
+<script defer src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script defer src="<?=BASE_URL?>/pages/contratar/checkout.js"></script>
 </head><body>
 <header><a href="<?=BASE_URL?>/"><img src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix"></a><a href="<?=BASE_URL?>/">← Voltar ao site</a></header>
@@ -80,8 +81,8 @@ if (isset($_GET['status'])) {
 <li class="<?=$step>=$i+1?'on':''?>" <?=$step===$i+1?'aria-current="step"':''?>><b><?=$i+1?></b><?=$label?></li>
 <?php endforeach ?></ol>
 <?php if ($error): ?><p role="alert"><?=out($error)?></p><?php endif ?>
-<?php if (!$simulation || (!$plan && !$order)): ?>
-<h1>Contratação indisponível</h1><p>O pagamento online ainda não está habilitado neste ambiente.</p>
+<?php if (!$local || (!$simulation && $step!==3)): ?>
+<h1>Contratação indisponível</h1><p><?=$local?'Ative o pagamento demo na central em Pagamentos para testar a contratação.':'O pagamento online ainda não está habilitado neste ambiente.'?></p>
 <?php elseif ($step===1): ?>
 <h1>Vamos criar seu hotel</h1>
 <p>Use dados fictícios nesta demonstração local. Nenhum valor será cobrado.</p>
@@ -112,10 +113,10 @@ if (isset($_GET['status'])) {
 <p><?=out($order['responsavel'])?><br><?=out($order['email'])?></p>
 <a href="<?=$url?>?editar=1">Editar dados</a></div>
 <div class="total"><b>Mensalidade</b><strong>R$ <?=$price?></strong></div>
-<p class="notice"><i class="fa-solid fa-circle-info"></i> Pagamento simulado — nenhuma cobrança real será feita.</p>
+<p class="notice"><i class="fa-solid fa-circle-info"></i> <strong>Pagamento demo</strong> · Nenhuma cobrança real será feita.</p>
 <?php if ($order['estado']==='recusada'): ?><p role="alert">Pagamento recusado na simulação. Você pode tentar novamente.</p><?php endif ?>
 <form method="post"><?php orderForm() ?>
-<button class="primary" name="acao" value="aprovar">Simular pagamento de R$ <?=$price?> →</button>
+<button class="primary" name="acao" value="aprovar">Contratar · Simular R$ <?=$price?> →</button>
 <div class="total"><button name="acao" value="recusar">Simular recusa</button><button name="acao" value="cancelar">Cancelar pedido</button></div>
 </form>
 <?php elseif ($pending): ?>
@@ -126,7 +127,7 @@ if (isset($_GET['status'])) {
 <?php elseif ($order['estado']==='falha'): ?>
 <h1>Ativação pendente</h1><p>Seu pagamento simulado já foi registrado. Retome a criação do painel sem repetir o pagamento.</p>
 <form method="post"><?php orderForm() ?><button class="primary" name="acao" value="retomar">Retomar ativação</button></form>
-<?php else: $address=BASE_URL.'/h/'.$order['subdominio']; ?>
+<?php else: $address='http://127.0.0.1:8764/h/'.$order['subdominio']; ?>
 <h1>Seu hotel está pronto!</h1>
 <p>O pagamento foi simulado. Use o e-mail e a senha do cadastro para entrar.</p>
 <div class="info"><h3><?=out($order['hotel'])?></h3>

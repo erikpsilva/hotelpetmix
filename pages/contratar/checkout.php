@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 if (!defined('ROOT')) exit;
+require_once ROOT.'/config/documentos.php';
 
 function checkoutQuery(string $sql, array $params=[]): PDOStatement
 {
@@ -48,7 +49,7 @@ function holdAddress(array $plan, ?array $order): void
     $email=mb_strtolower(field('email'));
     ensure(mb_strlen(field('hotel'))>=2 && mb_strlen(field('responsavel'))>=2,'Informe o hotel e o responsável.');
     ensure(validCpf($cpf),'Confira os dígitos do CPF do responsável.');
-    ensure(strlen($phone)>=10 && strlen($phone)<=15,'Informe o telefone com DDD.');
+    ensure(telefoneValido($phone),'Informe um telefone válido com DDD.');
     ensure((bool)filter_var($email,FILTER_VALIDATE_EMAIL),'Informe um e-mail válido.');
     ensure(validSlug($slug),'Escolha outro endereço. Use letras sem acento, números e hífens internos.');
     ensure(freeSlug($slug),'Endereço já reservado. Tente acrescentar o nome da sua cidade.');
@@ -64,7 +65,8 @@ function holdAddress(array $plan, ?array $order): void
 function approveSimulation(array $order): void
 {
     global $db;
-    $plan=checkoutQuery("SELECT mensalidade FROM planos WHERE id=? AND ativo=1 AND codigo='completo' FOR UPDATE",[$order['plano_id']])->fetchColumn();
+    $plan=checkoutQuery("SELECT mensalidade FROM planos WHERE id=? AND ativo=1 AND pagamento_demo=1 AND codigo='completo' FOR UPDATE",[$order['plano_id']])->fetchColumn();
+    ensure($plan!==false && pagamentoDemoLocal(),'Pagamento demo indisponível.');
     ensure($plan===$order['valor'],'O plano mudou. Volte aos dados e revise o preço.');
     ensure(freeSlug($order['subdominio']),'Endereço indisponível. Volte e escolha outro.');
     checkoutQuery('INSERT INTO hoteis(nome,subdominio,responsavel,email,telefone,documento) VALUES (?,?,?,?,?,?)',
