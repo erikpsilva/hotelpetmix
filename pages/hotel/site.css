@@ -361,7 +361,6 @@ footer p {
   }
   input {
     padding: 6px;
-    font-size: 13px;
   }
   footer {
     padding: 36px 0;
@@ -386,7 +385,7 @@ header .account{white-space:nowrap}
 #calendar .stay{background:color-mix(in srgb,var(--sun) 42%,white)}
 #calendar button:disabled{opacity:.55;cursor:default}
 @media(max-width:1060px){header nav{display:none}}
-@media(max-width:660px){header{flex-wrap:wrap}header .account{font-size:13px}header .btn{display:none}#calendar .days{gap:2px;font-size:12px}#calendar .days span{font-size:9px}#calendar .days button{padding:4px 0}#calendar small{font-size:11px}}
+@media(max-width:660px){header{flex-wrap:wrap}header .account{font-size:13px}header .btn{display:none}#calendar .days{gap:2px;font-size:13px;margin-inline:-14px}#calendar .days span{font-size:clamp(9px,2.85vw,12px)}#calendar .days button{padding:4px 0;min-height:48px}#calendar small{font-size:12px}}
 
 #calendar .range-guide {display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
 #calendar .range-guide p {margin:0;font-weight:700}
@@ -411,3 +410,9 @@ header .account{white-space:nowrap}
 
 .sale-slide{padding:0}
 .sale-slide p{color:inherit}
+
+/* Área de toque maior, sem mudar a altura da linha */
+@media(max-width:740px){header .account,.links a:not(.btn){padding:12px 0;margin:-12px 0}}
+/* Com menos de 16px o iPhone dá zoom ao tocar no campo */
+@media(max-width:900px),(pointer:coarse){input,select{font-size:16px}}
+@media(max-width:350px){.booking label{grid-column:span 2}}

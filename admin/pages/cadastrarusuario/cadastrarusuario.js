@@ -86,15 +86,15 @@ const sendRegisterUser = () => {
         $('.overlayForm').remove();
 
         if (response.success) {
-            alert(response.message);
+            HotelPetMixModal.avisar(response.message);
             $('.input, select').val('');
             $('select#userLevelAccess').val('admin');
         } else {
-            alert(response.message);
+            HotelPetMixModal.avisar(response.message);
         }
     }, 'json').fail(function () {
         $('.overlayForm').remove();
-        alert('Erro ao tentar cadastrar o usuário.');
+        HotelPetMixModal.avisar('Erro ao tentar cadastrar o usuário.');
     });
 };
 

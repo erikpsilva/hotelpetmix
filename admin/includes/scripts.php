@@ -8,5 +8,6 @@ echo '
 <script type="text/javascript" src="' . ADMIN_BASE_URL . '/scripts/plugins/slick.js?v' . $version . '"></script>
 <script type="text/javascript" src="' . ADMIN_BASE_URL . '/scripts/common.js?v' . $version . '"></script>
 <script type="text/javascript" src="' . BASE_URL . '/scripts/senha.js?v' . $version . '"></script>
+<script type="text/javascript" src="' . BASE_URL . '/scripts/modal.js?v' . $version . '"></script>
 ';
 ?>

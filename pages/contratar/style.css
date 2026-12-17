@@ -45,7 +45,8 @@ strong{font-size:26px}
 .login{width:min(440px,92%);margin:7vh auto}
 .login img{width:175px}
 @media(max-width:820px){main{grid-template-columns:1fr;gap:14px}aside{padding:22px;background:#093f40}aside h2,aside ul{display:none}.price{margin:0}.price b{font-size:27px}aside img{width:120px;bottom:-17px;left:auto;right:12px;transform:none}header img{width:136px}}
-@media(max-width:540px){.pair{grid-template-columns:1fr;gap:0}ol li{font-size:11px;gap:3px}ol b{width:19px;line-height:19px}ol{gap:4px}header a{font-size:13px}.domain{font-size:12px}.domain input{padding:12px 6px}section{padding:18px}}
+@media(max-width:540px){.pair{grid-template-columns:1fr;gap:0}ol li{font-size:12px;gap:3px}ol b{width:19px;line-height:19px}ol{gap:4px}header a{font-size:13px}header a:last-child{padding:12px 0;margin:-12px 0}.domain{font-size:12px}.domain input{padding:12px 6px}section{padding:18px}}
+@media(max-width:350px){aside img{width:88px}}
 /* Pagamento Asaas: abas Pix e cartão */
 .metodos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 6px}
 .metodos{position:relative}

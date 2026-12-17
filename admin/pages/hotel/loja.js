@@ -72,5 +72,8 @@ document.addEventListener("click",async event=>{
   const button=event.target.closest("[data-copy]");
   if(!button)return;
   try {await navigator.clipboard.writeText(button.dataset.copy);button.textContent="Copiado ✓";}
-  catch {prompt("Copie o link",button.dataset.copy);}
+  catch {
+    HotelPetMixModal.avisar("Copie o link",button.dataset.copy);
+    getSelection().selectAllChildren($(".aviso p"));
+  }
 });

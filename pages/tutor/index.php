@@ -163,11 +163,12 @@ $bill=rows("SELECT referencia,estado FROM carteira WHERE reserva_id=? AND ambien
 <div class="line reservation"><div><b>#<?=$r['id']?> · <?=esc($r['nomes'])?></b><p><?=dayBR($r['entrada'])?> a <?=dayBR($r['saida'])?> · <?=brl($r['total'])?></p></div>
 <div><small><?=$labels[$r['estado']]?></small><?php if ($r['pagamento_demo_centavos']!==null): ?><p>Pagamento simulado · <?=brl($r['pagamento_demo_centavos']/100)?></p><?php endif ?>
 <?php if ($bill && !$localPayment): ?><a href="<?=esc($publicUrl.'?pagar='.$bill['referencia'])?>"><?=$bill['estado']==='aberto'?'Pagar reserva':'Ver pagamento'?></a><?php endif ?>
-<?php if ($r['estado']==='solicitada'): ?><form method="post" class="cancel"><?php hiddenAction('cancelar')?><input type="hidden" name="id" value="<?=$r['id']?>"><button class="link">Cancelar solicitação</button></form><?php endif ?></div>
+<?php if ($r['estado']==='solicitada'): ?><form method="post" data-confirmar="Cancelar a solicitação?" data-texto="As vagas desse período serão liberadas." data-acao="Cancelar solicitação"><?php hiddenAction('cancelar')?><input type="hidden" name="id" value="<?=$r['id']?>"><button class="link">Cancelar solicitação</button></form><?php endif ?></div>
 </div><?php endforeach ?></section>
 <?php endif ?>
 </main>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=BASE_URL?>/scripts/senha.js"></script>
+<script src="<?=BASE_URL?>/scripts/modal.js"></script>
 <script src="<?=BASE_URL?>/pages/tutor/tutor.js"></script>
 </body></html>

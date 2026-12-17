@@ -180,13 +180,13 @@ dialog .actions {
   }
   header input {
     padding: 7px;
-    font-size: 12px;
   }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .chart {
     justify-content: flex-start;
+    gap: 4px;
   }
   .gate section {
     padding: 20px;
@@ -222,6 +222,7 @@ dialog .actions {
 .demo-pay a.primary { display:inline-flex; align-items:center; text-decoration:none; padding:12px 18px; border-radius:12px }
 
 .prefs {display:grid; grid-template-columns:minmax(220px,265px) minmax(0,1fr); gap:22px; align-items:start}
+.pref-select {display:none}
 .pref-menu {display:grid; gap:4px; padding:10px; background:white; border:1px solid var(--line); border-radius:18px}
 .pref-menu a {display:flex; align-items:center; gap:12px; padding:14px 12px; border-radius:11px; font-size:14px; color:#486564}
 .pref-menu i {width:18px; text-align:center; color:#55827c}
@@ -253,9 +254,11 @@ dialog .actions {
   .pref-menu a {padding:10px; font-size:13px}
 }
 @media(max-width:600px){
-  .pref-menu {display:flex; overflow-x:auto; scroll-padding:8px}
-  .pref-menu a {white-space:nowrap; flex:none}
+  .pref-menu {display:none}
+  .pref-select {display:block}
+  .pref-select label {margin:0}
   .pref-actions .primary {width:100%}
+  header form {order:1; flex-basis:100%}
 }
 /* Asaas: homologação e produção */
 .pref-asaas {padding:18px; border:1px solid #d7e7e1; border-radius:16px; margin:12px 0; background:#fbfdfc}

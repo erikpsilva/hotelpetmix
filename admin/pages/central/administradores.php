@@ -24,9 +24,11 @@ $cpfVisivel=fn(?string $cpf)=>$cpf ? substr($cpf,0,3).'.***.***-'.substr($cpf,-2
 <?php else: ?>
 <form method="post"><?php fields('admin_situacao',(int)$pessoa['id']) ?>
 <button name="ativo" value="<?=$pessoa['ativo']?'0':'1'?>"
- onclick="return confirm('<?=$pessoa['ativo']?'Inativar':'Reativar'?> <?=h(addslashes($pessoa['nome_completo']))?>?<?=$pessoa['ativo']?' A pessoa perde o acesso à central imediatamente.':''?>')"><?=$pessoa['ativo']?'Inativar':'Reativar'?></button></form>
+ data-confirmar="<?=$pessoa['ativo']?'Inativar':'Reativar'?> <?=h($pessoa['nome_completo'])?>?"
+ data-texto="<?=$pessoa['ativo']?'A pessoa perde o acesso à central imediatamente.':'A pessoa volta a entrar na central com acesso total.'?>"
+ data-acao="<?=$pessoa['ativo']?'Inativar':'Reativar'?>"><?=$pessoa['ativo']?'Inativar':'Reativar'?></button></form>
 <form method="post"><?php fields('admin_excluir',(int)$pessoa['id']) ?>
-<button class="perigo" onclick="return confirm('Excluir <?=h(addslashes($pessoa['nome_completo']))?>? Esta ação não pode ser desfeita.')">Excluir</button></form>
+<button class="perigo" data-confirmar="Excluir <?=h($pessoa['nome_completo'])?>?" data-texto="Esta ação não pode ser desfeita." data-acao="Excluir">Excluir</button></form>
 <?php endif ?>
 </td></tr>
 <?php endforeach ?>

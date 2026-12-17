@@ -9,8 +9,4 @@ if(booking){
  booking.addEventListener('change',refresh);
  refresh();
 }
-document.querySelectorAll('.cancel').forEach(form=>{
- form.onsubmit=()=>confirm('Cancelar a solicitação e liberar as vagas?');
-});
-
 document.querySelectorAll('[name="metodo"]').forEach(input=>input.onchange=()=>{document.querySelector('#pay-total').textContent=input.dataset.total});

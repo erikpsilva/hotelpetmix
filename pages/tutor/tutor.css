@@ -42,7 +42,7 @@ p{font-size:16px;margin:10px 0}
 .profile{max-width:760px;margin:auto}
 [role=alert],[role=status]{padding:18px;background:#def4e6;border-radius:14px;margin:0 0 20px}
 [role=alert]{background:#ffede4;color:#912e12}
-@media(max-width:780px){.login,.pair{grid-template-columns:1fr;gap:0}.intro{padding-bottom:18px;margin-bottom:18px}.intro img{display:none}.intro h1{font-size:35px;margin:13px 0}.line button.btn{width:100%}main.wrap{padding-top:10px}header.wrap{font-size:13px}header .brand{width:100%}.tabs{margin-bottom:20px}.summary h2{font-size:24px}.cards{grid-template-columns:1fr}.login section{padding:20px}}
+@media(max-width:780px){.login,.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair>label{grid-column:auto}.pair>.pet{margin-bottom:12px;flex-wrap:nowrap}.pair>.pet input{margin:0;flex:none}.intro{padding-bottom:18px;margin-bottom:18px}.intro img{display:none}.intro h1{font-size:35px;margin:13px 0}.line button.btn{width:100%}main.wrap{padding-top:10px}header.wrap{font-size:13px}header .brand{width:100%}.tabs{margin-bottom:20px}.summary h2{font-size:24px}.cards{grid-template-columns:1fr}.login section{padding:20px}}
 
 .steps{display:flex;justify-content:center;align-items:center;padding:0;gap:clamp(8px,3vw,36px);list-style:none;font-weight:700;margin:0 0 22px}
 .steps li{display:flex;align-items:center;gap:6px;color:#54716c}
@@ -54,3 +54,8 @@ p{font-size:16px;margin:10px 0}
 .pay-total{border-radius:16px;background:#eef6f1;padding:18px}
 .pay-card h3{margin:24px 0 4px}
 @media(max-width:560px){.steps{font-size:13px}.steps li{flex-direction:column}.steps b{height:25px;width:25px}.pay-card h2{font-size:25px}}
+
+/* Área de toque maior, sem mudar a altura da linha */
+@media(max-width:780px){header a:not(.brand),.line>a:not(.btn),.summary a{display:inline-block;padding:12px 0;margin:-12px 0}.link{padding:12px 8px}}
+/* Com menos de 16px o iPhone dá zoom ao tocar no campo */
+@media(max-width:900px),(pointer:coarse){textarea{font-size:16px}}

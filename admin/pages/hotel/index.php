@@ -89,6 +89,7 @@ $data=[
 <script id="state" type="application/json"><?=json_encode($data, JSON_HEX_TAG|JSON_THROW_ON_ERROR)?></script>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=BASE_URL?>/scripts/senha.js"></script>
+<script src="<?=BASE_URL?>/scripts/modal.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/loja.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/panel.js"></script>
 </body></html>

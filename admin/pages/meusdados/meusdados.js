@@ -94,10 +94,10 @@ const sendMeusDados = () => {
 
     $.post(ADMIN_BASE_URL + '/services/update_user.php', payload, function (response) {
         $('.overlayForm').remove();
-        alert(response.message);
+        HotelPetMixModal.avisar(response.message);
     }, 'json').fail(function () {
         $('.overlayForm').remove();
-        alert('Erro ao tentar salvar os dados.');
+        HotelPetMixModal.avisar('Erro ao tentar salvar os dados.');
     });
 };
 

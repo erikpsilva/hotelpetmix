@@ -53,6 +53,13 @@ document.querySelectorAll("[data-open]").forEach((button) => {
 document
   .querySelectorAll("[data-close]")
   .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
+document.querySelectorAll(".scroll table").forEach((table) => {
+  const titles = [...table.querySelectorAll("th")].map((th) => th.textContent);
+  for (const row of table.querySelectorAll("tbody tr"))
+    [...row.cells].forEach((cell, i) => {
+      cell.dataset.label = titles[i] === "Ações" ? "" : titles[i];
+    });
+});
 document.querySelectorAll(".tools").forEach((tools) => {
   const search = tools.querySelector("input"),
     select = tools.querySelector("select");
@@ -77,7 +84,7 @@ document.querySelectorAll(".tools").forEach((tools) => {
   filter();
 });
 
-const currentPref = document.querySelector('.pref-menu [aria-current="page"]');
-if (currentPref && currentPref.parentElement.scrollWidth > currentPref.parentElement.clientWidth) {
-  currentPref.parentElement.scrollLeft = currentPref.offsetLeft - currentPref.parentElement.offsetLeft - 8;
-}
+// Ao voltar a página, a lista de Configurações mostra de novo a seção aberta
+window.addEventListener("pageshow", () =>
+  document.querySelector(".pref-select")?.reset(),
+);

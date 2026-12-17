@@ -8,6 +8,10 @@ require_once ROOT.'/config/asaas_contratacao.php';
 $draft=in_array($tab,['emails','backups'],true);
 ?>
 <div class="prefs">
+<form class="pref-select" method="get"><input type="hidden" name="secao" value="configuracoes"><input type="hidden" name="mes" value="<?=$month?>">
+<label>Configurações<select name="aba" onchange="this.form.submit()">
+<?php foreach ($groups as $key=>[$label]): ?><option value="<?=$key?>" <?=$key===$tab?'selected':''?>><?=h($label)?></option><?php endforeach ?>
+</select></label></form>
 <div class="pref-menu" role="navigation" aria-label="Configurações da plataforma">
 <?php foreach ($groups as $key=>[$label,$symbol]): ?>
 <a href="<?=h(linkTo('configuracoes').'&aba='.$key)?>" <?=$key===$tab?'aria-current="page"':''?>>
@@ -39,7 +43,7 @@ else:
         <li class="<?=strlen($c['webhook_token'])>=16?'ok':'falta'?>"><i class="fa-solid fa-<?=strlen($c['webhook_token'])>=16?'circle-check':'circle-xmark'?>"></i> Token do webhook · <?=strlen($c['webhook_token'])>=16?'configurado':'não cadastrado'?></li>
         </ul>
         <?php if ($chave===$ambAtivo): ?><em><i class="fa-solid fa-check"></i> Em uso</em>
-        <?php else: ?><button name="ambiente" value="<?=$chave?>" <?=$chave==='producao'?'onclick="return confirm(\'Ativar a produção? As próximas contratações serão cobradas de verdade no cartão e no Pix.\')"':''?> <?=$chave==='producao'&&!$ok?'disabled':''?>>Usar <?=h(mb_strtolower($info['nome']))?></button><?php endif ?>
+        <?php else: ?><button name="ambiente" value="<?=$chave?>" <?=$chave==='producao'?'data-confirmar="Ativar a produção?" data-texto="As próximas contratações serão cobradas de verdade no cartão e no Pix." data-acao="Ativar produção"':''?> <?=$chave==='producao'&&!$ok?'disabled':''?>>Usar <?=h(mb_strtolower($info['nome']))?></button><?php endif ?>
         </form>
         <?php endforeach ?>
         </div>

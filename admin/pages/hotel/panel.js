@@ -77,7 +77,7 @@ const movementRow = (debit, cells) => ({ cells, className: debit ? "movement-deb
 const signedAmount = (entry) => (entry.tipo === "despesa" ? "− " : "+ ") + money(entry.valor);
 function table(headers, rows) {
   return rows.length
-    ? `<div class="scroll"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr class="${row.className || ""}">${(row.cells || row).map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+    ? `<div class="scroll"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr class="${row.className || ""}">${(row.cells || row).map((v, i) => `<td data-label="${headers[i]}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
     : empty;
 }
 function bookings(list) {
@@ -643,7 +643,8 @@ $("form").onsubmit = async (e) => {
   e.preventDefault();
   if ($("#save").hidden || $("#save").disabled) return;
   const data = new FormData(e.target);
-  if(data.get("action")==="saque" && !confirm("Enviar "+money(data.get("valor"))+" para "+data.get("chave")+"? Tarifa de "+money(d.tarifas.tar_saque/100)+". Débito total "+money(Number(data.get("valor"))+d.tarifas.tar_saque/100)+" · "+d.modo)) return;
+  if(data.get("action")==="saque" && !(await HotelPetMixModal.confirmar("Enviar "+money(data.get("valor"))+" para "+data.get("chave")+"?",
+    "Tarifa de "+money(d.tarifas.tar_saque/100)+". Débito total "+money(Number(data.get("valor"))+d.tarifas.tar_saque/100)+" · "+d.modo,"Enviar"))) return;
   data.set("csrf", d.token);
   $("#save").disabled = true;
   try {

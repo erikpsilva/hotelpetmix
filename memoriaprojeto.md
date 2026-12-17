@@ -102,6 +102,9 @@ O HotelPetMix passou do MySQL 8.4 dedicado para o MariaDB 10.4.32 do XAMPP, junt
 
 - `scripts/campos.js` aplica máscaras de CPF, CNPJ, telefone, WhatsApp e CEP. Em formulários dinâmicos, chamar `window.HotelPetMixCampos?.preparar(form)` depois de preencher os campos.
 - `scripts/senha.js` coloca o olhinho de mostrar e ocultar em todos os campos `type="password"`, inclusive nos formulários dinâmicos. Uma tela nova com senha só precisa carregar o script e o Font Awesome.
+- `scripts/modal.js` fecha os `<dialog>` da central e do painel do hotel ao clicar fora ou apertar Esc. Se algo foi preenchido, pergunta antes de descartar. O botão Voltar fecha direto.
+- Não usar `alert`, `confirm` nem `prompt` do navegador. O `scripts/modal.js` traz a modal de aviso do projeto: `HotelPetMixModal.avisar(titulo, texto)` e `await HotelPetMixModal.confirmar(titulo, texto, acao)`. Em formulário comum, basta pôr `data-confirmar`, `data-texto` e `data-acao` no botão de enviar ou no `<form>`. Uma tela nova só precisa carregar o script.
+- Até 900 px, as listas do painel do hotel e da central viram cartões (fim de `panel.css`). O rótulo de cada campo vem de `data-label`, preenchido por `table()` em `panel.js` e por `central.js`. Coluna de botões usa rótulo vazio. Campos têm letra de 16 px no celular para o iPhone não dar zoom. Até 600 px, o menu das Configurações da central vira uma lista de escolha (`.pref-select`).
 - `config/documentos.php` concentra funções PHP para normalizar os dígitos, validar CPF e CNPJ numéricos, verificar telefone brasileiro com DDD e conferir o comprimento do WhatsApp com DDI (12 a 15 dígitos). Manter a validação do servidor mesmo quando houver máscara no navegador.
 - Conferir essas regras ao alterar os cadastros da central, do painel do hotel, dos tutores, da contratação ou dos serviços administrativos de usuários. A exceção de CPF vazio da etapa 003 é exclusiva do primeiro administrador geral via CLI.
 

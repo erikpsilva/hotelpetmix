@@ -519,7 +519,7 @@ label > * {
     font-size: 14px;
   }
   .move small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .tag {
     padding: 5px 7px;
@@ -532,6 +532,15 @@ label > * {
   }
   .hours label {
     font-size: 12px;
+  }
+  .hours label:first-child {
+    flex: 1.7;
+  }
+  .hours ::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+  dialog {
+    padding: 18px 15px;
   }
   #content {
     padding-top: 14px;
@@ -569,3 +578,100 @@ label > * {
 .payment-terms strong{font-size:23px}
 .payment-terms span,.payment-terms b{font-size:13px}
 .payment-terms .chosen{background:#e6f8ef;border-color:#178061;color:#105540}
+
+/* Listas em cartões: cada linha vira um cartão e o rótulo vem do data-label */
+@media (max-width: 900px) {
+  thead {
+    display: none;
+  }
+  table,
+  td {
+    display: block;
+  }
+  table {
+    white-space: normal;
+  }
+  tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+    gap: 12px;
+  }
+  tbody tr {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px;
+  }
+  tbody tr[hidden] {
+    display: none;
+  }
+  td {
+    border: 0;
+    padding: 5px 0;
+    text-align: right;
+    overflow-wrap: break-word;
+  }
+  td::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 14px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 20px;
+  }
+  td:first-child {
+    text-align: left;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  td:first-child small {
+    font-weight: 500;
+  }
+  td:first-child::before,
+  td[data-label=""]::before {
+    content: none;
+  }
+  tbody td[data-label=""] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+  tbody td[data-label=""]:not(:has(*)) {
+    display: none;
+  }
+  tbody td[data-label=""] > * {
+    flex: 1 1 auto;
+  }
+  tbody td[data-label=""] small {
+    flex-basis: 100%;
+  }
+  tbody td[data-label=""] :is(a, button) {
+    margin: 0;
+    min-height: 44px;
+  }
+  tbody td[data-label=""] a {
+    display: grid;
+    place-items: center;
+  }
+  tbody td[data-label=""] form button {
+    width: 100%;
+  }
+}
+/* Área de toque maior, sem mudar a altura da linha */
+@media (max-width: 900px) {
+  :is(.heading, .scope, .pref-info) a:not(.outline) {
+    display: inline-block;
+    padding: 12px 0;
+    margin: -12px 0;
+  }
+}
+/* Com menos de 16px o iPhone dá zoom ao tocar no campo */
+@media (max-width: 900px), (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
