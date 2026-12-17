@@ -108,6 +108,7 @@ if ($admin) {
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="<?=ADMIN_BASE_URL?>/pages/hotel/panel.css">
 <link rel="stylesheet" href="<?=ADMIN_BASE_URL?>/pages/central/central.css">
+<script defer src="<?=BASE_URL?>/scripts/senha.js"></script>
 </head><body>
 <?php if (!$admin): ?>
 <div class="gate">

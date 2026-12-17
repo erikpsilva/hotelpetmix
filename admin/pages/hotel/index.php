@@ -88,6 +88,7 @@ $data=[
 <dialog><form enctype="multipart/form-data"><div id="formBody"></div><p role="alert"></p><div class="actions"><button type="button" id="close">Voltar</button><button class="primary" id="save">Salvar</button></div></form></dialog>
 <script id="state" type="application/json"><?=json_encode($data, JSON_HEX_TAG|JSON_THROW_ON_ERROR)?></script>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
+<script src="<?=BASE_URL?>/scripts/senha.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/loja.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/panel.js"></script>
 </body></html>

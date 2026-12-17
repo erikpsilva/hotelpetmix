@@ -101,6 +101,7 @@ O HotelPetMix passou do MySQL 8.4 dedicado para o MariaDB 10.4.32 do XAMPP, junt
 ### Máscaras e validações compartilhadas
 
 - `scripts/campos.js` aplica máscaras de CPF, CNPJ, telefone, WhatsApp e CEP. Em formulários dinâmicos, chamar `window.HotelPetMixCampos?.preparar(form)` depois de preencher os campos.
+- `scripts/senha.js` coloca o olhinho de mostrar e ocultar em todos os campos `type="password"`, inclusive nos formulários dinâmicos. Uma tela nova com senha só precisa carregar o script e o Font Awesome.
 - `config/documentos.php` concentra funções PHP para normalizar os dígitos, validar CPF e CNPJ numéricos, verificar telefone brasileiro com DDD e conferir o comprimento do WhatsApp com DDI (12 a 15 dígitos). Manter a validação do servidor mesmo quando houver máscara no navegador.
 - Conferir essas regras ao alterar os cadastros da central, do painel do hotel, dos tutores, da contratação ou dos serviços administrativos de usuários. A exceção de CPF vazio da etapa 003 é exclusiva do primeiro administrador geral via CLI.
 

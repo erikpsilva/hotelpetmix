@@ -13,7 +13,7 @@ function closeDialog(string $label): void { ?>
 <?php }
 openDialog('hotel','Cadastro do hotel'); ?>
 <label>Nome do estabelecimento<input name="nome" required maxlength="150"></label>
-<label>Endereço do hotel<div class="domain"><input required name="subdominio" maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz"><span>.hotelpetmix.com.br</span></div></label>
+<label>Endereço do site (URL)<div class="domain"><input required name="subdominio" maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz"><span>.hotelpetmix.com.br</span></div></label>
 <label>Responsável<input name="responsavel" required maxlength="150"></label>
 <label>E-mail<input name="email" type="email" required maxlength="254"></label>
 <label>Telefone com DDD<input name="telefone" type="tel"></label>

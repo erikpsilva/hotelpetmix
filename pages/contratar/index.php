@@ -94,6 +94,7 @@ if (isset($_GET['status'])) {
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/contratar/style.css">
 <script defer src="<?=BASE_URL?>/scripts/campos.js"></script>
+<script defer src="<?=BASE_URL?>/scripts/senha.js"></script>
 <script defer src="<?=BASE_URL?>/pages/contratar/checkout.js"></script>
 </head><body>
 <header><a href="<?=BASE_URL?>/"><img src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix"></a><a href="<?=BASE_URL?>/">← Voltar ao site</a></header>
@@ -125,7 +126,7 @@ if (isset($_GET['status'])) {
 <?php endforeach ?>
 </fieldset>
 <label>Nome do hotel<input required name="hotel" maxlength="150" minlength="2" placeholder="Quintal Feliz" value="<?=saved('hotel')?>"></label>
-<label>Seu endereço<div class="domain"><input name="subdominio" required maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz" value="<?=saved('subdominio')?>"><span>.hotelpetmix.com.br</span></div></label>
+<label>Endereço do site (URL)<div class="domain"><input name="subdominio" required maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz" value="<?=saved('subdominio')?>"><span>.hotelpetmix.com.br</span></div></label>
 <small id="available" aria-live="polite">Use letras sem acento, números e hífens internos.</small>
 <h3>Acesso do responsável</h3>
 <label>Nome completo<input name="responsavel" required maxlength="150" autocomplete="name" value="<?=saved('responsavel')?>"></label>

@@ -168,5 +168,6 @@ $bill=rows("SELECT referencia,estado FROM carteira WHERE reserva_id=? AND ambien
 <?php endif ?>
 </main>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
+<script src="<?=BASE_URL?>/scripts/senha.js"></script>
 <script src="<?=BASE_URL?>/pages/tutor/tutor.js"></script>
 </body></html>

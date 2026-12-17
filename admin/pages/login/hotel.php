@@ -29,7 +29,9 @@ $title=$db->query('SELECT titulo FROM site WHERE id=1')->fetchColumn();
 <!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar no painel · HotelPetMix</title>
+<link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/contratar/style.css">
+<script defer src="<?=BASE_URL?>/scripts/senha.js"></script>
 </head><body><div class="login">
 <img src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix">
 <h1><?=htmlspecialchars($title)?></h1><p>Entre no painel do seu hotel.</p>
