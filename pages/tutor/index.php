@@ -69,6 +69,7 @@ if ($payment && (($cart['prices']??null)!==$quote['prices'] || count($cart['ids'
 $checked=$account['selecionados'][$cartKey]??(count($matching)===1?array_column($matching,'id'):[]);
 if ($error && field('action')==='revisar') $checked=array_map('intval',(array)($_POST['pets']??[]));
 $editing=isset($_GET['pet']) && $tutor;
+$showCart=$quote && $tutor && $matching && !$editing && !$payment;
 $agenda=$publicUrl.($trip?'?'.http_build_query($trip):'').'#agenda';
 ?>
 <!doctype html><html lang="pt-BR"><head>
@@ -77,8 +78,10 @@ $agenda=$publicUrl.($trip?'?'.http_build_query($trip):'').'#agenda';
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/hotel/site.css">
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/tutor/tutor.css">
+<?php if ($showCart): ?><link rel="stylesheet" href="<?=BASE_URL?>/pages/tutor/carrinho.css?v=<?=filemtime(__DIR__.'/carrinho.css')?>"><?php endif ?>
 </head><body style="--ink:<?=esc($site['cor_primaria']?:'#12483e')?>;--sun:<?=esc($site['cor_secundaria']?:'#ffb755')?>">
 <?php if ($demo): ?><div class="notice">Demonstração local · Use apenas dados fictícios</div><?php endif ?>
+<?php if ($showCart): require __DIR__.'/carrinho.php'; else: ?>
 <header class="wrap"><a class="brand" href="<?=esc($publicUrl)?>"><i class="fa-solid fa-paw"></i><?=esc($site['titulo'])?></a>
 <a href="<?=esc($publicUrl)?>">Voltar ao site</a>
 <?php if ($tutor): ?><form method="post"><?php hiddenAction('sair')?><button class="link">Sair</button></form><?php endif ?></header>
@@ -126,20 +129,7 @@ Entrada <?=$quote['windows'][0]?> · Saída <?=$quote['windows'][1]?></div>
 <?php elseif ($payment): require __DIR__.'/pagamento.php'; ?>
 <?php elseif ($editing || ($quote && !$matching)): $editing=true; require __DIR__.'/pet.php'; ?>
 <?php else: ?>
-<?php if ($quote): ?>
-<section><h2>Quem vai se hospedar?</h2>
-<form method="post" id="booking" data-card="<?=$quote['prices']['cartao']?>" data-free="<?=$quote['free']?>"><?php hiddenAction('revisar')?>
-<input type="hidden" name="preco_cartao" value="<?=$quote['prices']['cartao']?>"><input type="hidden" name="preco" value="<?=$quote['cents']?>">
-<div class="cards"><?php foreach ($matching as $p): ?>
-<label class="pet"><?php petImage($p)?><?=esc($p['nome'])?><input type="checkbox" name="pets[]" value="<?=$p['id']?>" <?=in_array($p['id'],$checked,true)?'checked':''?>></label>
-<?php endforeach ?></div>
-<label>Observações para o hotel<textarea name="observacoes" maxlength="2000"><?=esc($_POST['observacoes']??$cart['notes']??'')?></textarea></label>
-<div class="line"><strong id="total" aria-live="polite"></strong><button class="btn">Revisar e pagar →</button></div>
-</form>
-<a class="outline" href="<?=pageLink(['pet'=>0])?>">+ Cadastrar pet</a></section>
-<?php else: ?>
 <div class="line"><div><small>Área do tutor</small><h1>Olá, <?=esc(explode(' ',$tutor['nome'])[0])?>!</h1></div><a class="btn" href="<?=esc($agenda)?>">Nova reserva →</a></div>
-<?php endif ?>
 <?php if (!$trip && isset($account['estadia'])): $saved=$account['estadia']; ?>
 <section class="line"><div><b>Hospedagem em andamento</b><p><?=dayBR($saved['entrada'])?> → <?=dayBR($saved['saida'])?> · Ainda sem reserva</p></div>
 <a class="btn" href="<?=pageLink($saved)?>">Retomar carrinho →</a>
@@ -160,15 +150,19 @@ $labels=['solicitada'=>'Aguardando confirmação','confirmada'=>'Confirmada','ho
 if (!$bookings): ?><p>Suas solicitações e estadias aparecerão aqui.</p><?php endif ?>
 <?php foreach ($bookings as $r):
 $bill=rows("SELECT referencia,estado FROM carteira WHERE reserva_id=? AND ambiente=?",[$r['id'],$conta['modo']])[0]??null; ?>
-<div class="line reservation"><div><b>#<?=$r['id']?> · <?=esc($r['nomes'])?></b><p><?=dayBR($r['entrada'])?> a <?=dayBR($r['saida'])?> · <?=brl($r['total'])?></p></div>
+<div class="line reservation"><div><b>#<?=$r['id']?> · <?=esc($r['nomes'])?></b><p><?=dayBR($r['entrada'])?> a <?=dayBR($r['saida'])?> · <?=brl($r['total'])?></p>
+<?php foreach (json_decode($r['extras']??'[]',true) as $extra): ?>
+<p><?=esc(array_column($pets,'nome','id')[$extra['pet']]??'Pet')?> · <?=esc($extra['nome'])?> · <?=brl($extra['valor']/100)?></p>
+<?php endforeach ?></div>
 <div><small><?=$labels[$r['estado']]?></small><?php if ($r['pagamento_demo_centavos']!==null): ?><p>Pagamento simulado · <?=brl($r['pagamento_demo_centavos']/100)?></p><?php endif ?>
 <?php if ($bill && !$localPayment): ?><a href="<?=esc($publicUrl.'?pagar='.$bill['referencia'])?>"><?=$bill['estado']==='aberto'?'Pagar reserva':'Ver pagamento'?></a><?php endif ?>
 <?php if ($r['estado']==='solicitada'): ?><form method="post" data-confirmar="Cancelar a solicitação?" data-texto="As vagas desse período serão liberadas." data-acao="Cancelar solicitação"><?php hiddenAction('cancelar')?><input type="hidden" name="id" value="<?=$r['id']?>"><button class="link">Cancelar solicitação</button></form><?php endif ?></div>
 </div><?php endforeach ?></section>
 <?php endif ?>
 </main>
+<?php endif ?>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=BASE_URL?>/scripts/senha.js"></script>
 <script src="<?=BASE_URL?>/scripts/modal.js"></script>
-<script src="<?=BASE_URL?>/pages/tutor/tutor.js"></script>
+<script src="<?=BASE_URL?>/pages/tutor/tutor.js?v=<?=filemtime(__DIR__."/tutor.js")?>"></script>
 </body></html>

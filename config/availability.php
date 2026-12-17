@@ -7,6 +7,12 @@ function validDay(string $value): bool
     return preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) && date('Y-m-d', strtotime($value)) === $value;
 }
 
+function aceitaEntradaHoje(?array $horario): bool
+{
+    return $horario && ($horario['modo']==='24h' ||
+        ($horario['modo']==='horario' && date('H:i:s') < $horario['fechamento']));
+}
+
 function quoteStay(int $id, string $start, string $end, bool $lock = false): array
 {
     global $today;
@@ -20,7 +26,7 @@ function quoteStay(int $id, string $start, string $end, bool $lock = false): arr
     foreach (['Entrada'=>$start, 'Saída'=>$end] as $label=>$day) {
         $h = $schedule[date('N', strtotime($day))] ?? null;
         ensure($h && $h['modo'] !== 'fechado', "$label indisponível em ".date('d/m', strtotime($day)).'. Escolha um dia de atendimento.');
-        ensure($day !== $today || $h['modo'] === '24h' || date('H:i:s') < $h['fechamento'], 'O atendimento de hoje já terminou.');
+        ensure($day !== $today || aceitaEntradaHoje($h), 'O atendimento de hoje já terminou.');
         $windows[] = $h['modo'] === '24h' ? '24 horas' : substr($h['abertura'],0,5).'–'.substr($h['fechamento'],0,5);
     }
     $peak = rows('SELECT COUNT(*) n FROM pernoites WHERE especie_id=? AND dia>=? AND dia<? GROUP BY dia ORDER BY n DESC LIMIT 1', [$id,$start,$end])[0]['n'] ?? 0;

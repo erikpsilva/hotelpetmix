@@ -416,3 +416,6 @@ header .account{white-space:nowrap}
 /* Com menos de 16px o iPhone dá zoom ao tocar no campo */
 @media(max-width:900px),(pointer:coarse){input,select{font-size:16px}}
 @media(max-width:350px){.booking label{grid-column:span 2}}
+
+#calendar .range-guide{min-height:36px}
+@media(max-width:600px){#calendar .range-guide{flex-direction:column;min-height:68px}}

@@ -35,6 +35,7 @@ const pages = {
   servicos: ["bell-concierge", "Serviços"],
   especies: ["tags", "Preços e diárias"],
   horarios: ["clock", "Horários"],
+  aparencia: ["circle-half-stroke", "Aparência"],
 };
 const states = {
   solicitada: "Solicitada",
@@ -205,6 +206,13 @@ function render() {
   document.body.classList.toggle("readonly", !d.write);
   let view = "";
   switch (page) {
+    case "aparencia":
+      view = section("Tema do painel",
+        '<p>Escolha como visualizar o painel neste navegador.</p><div class="theme-options">'+
+        [["light","sun","Claro"],["dark","moon","Escuro"]].map(([mode,symbol,name])=>
+          '<button type="button" data-theme-choice="'+mode+'" aria-pressed="'+(document.documentElement.dataset.theme===mode)+'">'+icon(symbol)+name+'</button>'
+        ).join("")+'</div><p id="theme-status" role="status"></p>');
+      break;
     case "carteira": case "links": case "banners": case "promocoes":
       view = lojaView(page); break;
     case "inicio":
@@ -320,11 +328,13 @@ function render() {
         ],
         servicos: [
           "Serviço",
-          ["Serviço", "Preço", "Visível"],
+          ["Serviço", "Pix", "Cartão", "Visível", "Carrinho"],
           (r) => [
             r.nome,
             r.preco === null ? "Sob consulta" : money(r.preco),
+            (r.preco_cartao ?? r.preco) == null ? "Sob consulta" : money(r.preco_cartao ?? r.preco),
             r.ativo ? "Sim" : "Não",
+            r.ativo && r.preco != null && (r.no_carrinho ?? (r.nome.trim().toLowerCase()!=="hospedagem")) ? "Sim" : "Não",
           ],
         ],
       }[page];
@@ -343,6 +353,20 @@ function render() {
     }
   }
   $("#content").innerHTML = view;
+  if (page === "aparencia") {
+    const choices=document.querySelectorAll("[data-theme-choice]");
+    choices.forEach(choice=>choice.onclick=()=>{
+      const mode=choice.dataset.themeChoice;
+      document.documentElement.dataset.theme=mode;
+      choices.forEach(button=>button.setAttribute("aria-pressed",String(button===choice)));
+      try {
+        localStorage.setItem("hotelpetmix.panel.theme",mode);
+        $("#theme-status").textContent="Preferência salva neste navegador.";
+      } catch {
+        $("#theme-status").textContent="Tema aplicado. O navegador bloqueou o salvamento.";
+      }
+    });
+  }
   if ($("#filter"))
     $("#filter").oninput = (e) =>
       document
@@ -433,6 +457,7 @@ function openForm(key, id) {
       save = save && next.length > 0;
       body =
         `<p>${html(r.tutor)} · ${states[r.estado]}</p><h3>${pets(r)} · ${money(total(r))}</h3><p>${fmt(r.entrada, { dateStyle: "short" })} a ${fmt(r.saida, { dateStyle: "short" })}</p><p>${html(r.observacoes)}</p>` +
+        Object.values(JSON.parse(r.extras || '{}') || {}).map(x=>'<p>'+html(find("pets",x.pet)?.nome)+' · '+html(x.nome)+' · '+money(x.valor/100)+'</p>').join("")+
         items(r)
           .map((i) => edit("pets", i.pet_id, "Ficha de " + html(i.nome)))
           .join(" ") +
@@ -529,7 +554,10 @@ function openForm(key, id) {
       body =
         input("nome", "Serviço") +
         text("descricao", "Descrição") +
-        input("preco", "Preço (R$)", "number", false) +
+        input("preco", "Preço no Pix (R$)", "number", false) +
+        input("preco_cartao", "Cartão (R$) · em branco usa Pix", "number", false) +
+        select("no_carrinho","Oferecer no carrinho por pet?",yes,r.no_carrinho ?? Number(r.nome?.trim().toLowerCase()!=="hospedagem"))+
+        "<p>Somente serviços visíveis e com preço no Pix aparecem como extras.</p>"+
         select("ativo", "Exibir no site?", yes, r.ativo ?? 1);
       break;
     case "site":

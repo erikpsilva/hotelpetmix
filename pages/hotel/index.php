@@ -11,6 +11,17 @@ $start=(string)($_GET['entrada']??'');
 $end=(string)($_GET['saida']??'');
 require_once ROOT.'/config/forms.php';
 require_once ROOT.'/config/availability.php';
+$horarioHoje=array_column($hours,null,'dia_semana')[date('N')]??null;
+$minEntrada=aceitaEntradaHoje($horarioHoje)?$today:date('Y-m-d',strtotime("$today +1 day"));
+$minSaida=date('Y-m-d',strtotime("$minEntrada +1 day"));
+$limite=$minEntrada===$today && $horarioHoje['modo']==='horario'
+    ? strtotime($today.' '.$horarioHoje['fechamento']) : strtotime('tomorrow');
+$atualizarEm=max(1,$limite-time()+1);
+if (isset($_GET['limites'])) {
+    header('Content-Type: application/json');
+    echo json_encode(compact('today','minEntrada','minSaida','atualizarEm'));
+    exit;
+}
 if (isset($_GET['mes'])) {
     $first = (string)$_GET['mes'].'-01';
     header('Content-Type: application/json');
@@ -48,7 +59,7 @@ function brand(array $site): void { ?>
 <title><?=esc($site['titulo'])?> | Hospedagem para pets</title>
 <meta name="description" content="<?=esc($site['apresentacao'])?>">
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="<?=BASE_URL?>/pages/hotel/site.css">
+<link rel="stylesheet" href="<?=BASE_URL?>/pages/hotel/site.css?v=<?=filemtime(__DIR__ . '/site.css')?>">
 </head><body id="inicio" style="--ink:<?=esc($site['cor_primaria']?:'#12483e')?>;--sun:<?=esc($site['cor_secundaria']?:'#ffb755')?>">
 <?php if ($demo || $preview): ?><div class="notice"><?=$demo?'Demonstração local':'Prévia privada'?> · <a href="<?=esc($adminUrl)?>#site">Editar no painel</a></div><?php endif ?>
 <header class="wrap"><?php brand($site) ?>
@@ -75,14 +86,15 @@ function brand(array $site): void { ?>
 <label>Qual é o seu pet?<select name="especie" required><option value="">Escolha a espécie</option>
 <?php foreach ($available as $e): ?><option data-vagas="<?=$e['vagas']?>" value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · Pix <?=brl($e['diaria'])?> · Cartão <?=brl($e['diaria_cartao']??$e['diaria'])?></option><?php endforeach ?>
 </select></label>
-<label>Entrada<input type="date" name="entrada" min="<?=$today?>" value="<?=esc($start)?>" required></label>
-<label>Saída<input type="date" name="saida" min="<?=date('Y-m-d',strtotime('+1 day'))?>" value="<?=esc($end)?>" required></label>
+<label>Entrada<input type="date" name="entrada" min="<?=$minEntrada?>" value="<?=esc($start >= $minEntrada ? $start : '')?>" required></label>
+<label>Saída<input type="date" name="saida" min="<?=$minSaida?>" value="<?=esc($start >= $minEntrada ? $end : '')?>" required></label>
 <button class="btn"><i class="fa-solid fa-magnifying-glass"></i> Ver disponibilidade</button>
 </form>
-<div id="calendar" hidden data-closed="<?=esc(implode(',',array_column(array_filter($hours,fn($h)=>$h['modo']==='fechado'),'dia_semana')))?>">
+<div id="calendar" hidden data-today="<?=$today?>" data-refresh="<?=$atualizarEm?>" data-closed="<?=esc(implode(',',array_column(array_filter($hours,fn($h)=>$h['modo']==='fechado'),'dia_semana')))?>">
 <div class="row"><button type="button" aria-label="Mês anterior">‹</button><b></b><button type="button" aria-label="Próximo mês">›</button></div>
 <div class="range-guide"><p aria-live="polite"></p><button type="button" class="clear-range" hidden>Limpar datas</button></div>
 <div class="days"></div>
+<p id="closed-today" role="status" <?=$minEntrada===$today?'hidden':''?>>Hoje não há mais entradas. Escolha uma data disponível a partir de amanhã.</p>
 <small>Vagas por noite · Dias fechados permitem pernoite, sem entrada nem saída.</small>
 </div>
 <?php if ($result): ?><div class="answer" role="status"><div><?=esc($result)?><?php if ($detail): ?><div class="calculation"><?=esc($detail)?></div><?php endif ?></div><?php if ($request): ?> <a class="btn" href="<?=esc($request)?>">Ir para o checkout →</a><?php endif ?></div><?php endif ?>
@@ -94,7 +106,9 @@ function brand(array $site): void { ?>
 <?php foreach (array_values($offers) as $i=>$s): ?><article>
 <i class="fa-solid fa-<?= ['house','sun','heart'][$i%3] ?>"></i>
 <h3><?=esc($s['nome'])?></h3><p><?=esc($s['descricao'])?></p>
-<b><?=$s['preco']===null?'Sob consulta':brl($s['preco'])?></b>
+<?php if ($s['preco']===null && $s['preco_cartao']===null): ?><b>Sob consulta</b>
+<?php else: ?><b>Pix · <?=$s['preco']===null?'Sob consulta':brl($s['preco'])?></b><br>
+<b>Cartão · <?=brl($s['preco_cartao']??$s['preco'])?></b><?php endif ?>
 </article><?php endforeach ?>
 </div></section>
 <?php endif ?>
@@ -109,4 +123,4 @@ function brand(array $site): void { ?>
 <div><h3>Horários de atendimento</h3>
 <?php foreach ($hours as $i=>$h): ?><div class="row"><?=$week[$i]?><b><?=$h['modo']==='horario'?substr($h['abertura'],0,5).' às '.substr($h['fechamento'],0,5):($h['modo']==='24h'?'24 horas':'Fechado')?></b></div><?php endforeach ?>
 </div></div></footer>
-<script src="<?=BASE_URL?>/pages/hotel/calendar.js"></script></body></html>
+<script src="<?=BASE_URL?>/pages/hotel/calendar.js?v=<?=filemtime(__DIR__.'/calendar.js')?>"></script></body></html>

@@ -15,7 +15,7 @@ function saveHotel(PDO $db, string $today): void {
         'tutores'=>['nome','cpf','email','telefone','nascimento'],
         'pets'=>['nome','tutor_id','especie_id','sexo','raca','nascimento','racao','tutor_fornece_racao','alergias','doencas','cuidados','observacoes'],
         'financeiro'=>['tipo','descricao','valor','vencimento','reserva_id'],
-        'servicos'=>['nome','descricao','preco','ativo'],
+        'servicos'=>['nome','descricao','preco','preco_cartao','ativo','no_carrinho'],
         'especies'=>['nome','atende','vagas','diaria','diaria_cartao'],
         'site'=>['titulo','apresentacao','endereco','whatsapp','cor_primaria','cor_secundaria','publicado'],
     ];
@@ -23,6 +23,14 @@ function saveHotel(PDO $db, string $today): void {
         $values=[];
         foreach ($fields[$action] as $key) {
             $values[$key]=field($key)==='' ? null : field($key);
+        }
+        if ($action==='servicos') {
+            ensure(in_array(field('no_carrinho'),['0','1'],true),'Escolha se deseja oferecer o serviço no carrinho.');
+            foreach (['preco','preco_cartao'] as $campo) {
+                if ($values[$campo]===null) continue;
+                $values[$campo]=str_replace(',','.',$values[$campo]);
+                ensure((bool)preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D',$values[$campo]),'Informe preços válidos com até duas casas decimais.');
+            }
         }
         if ($action==='especies') {
             if (field('atende')==='1') valorLoja('diaria');

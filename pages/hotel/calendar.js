@@ -17,7 +17,37 @@ if (calendar) {
   const iso = date => date.toISOString().slice(0, 10);
   const short = date => date.slice(8) + '/' + date.slice(5, 7);
   const endpoint = form.action.split('#')[0];
-  const minimum = saida.min;
+  let minimum = saida.min;
+  let today = calendar.dataset.today;
+  let timer;
+  function scheduleRefresh(seconds) {
+    clearTimeout(timer);
+    timer = setTimeout(updateLimits, seconds * 1000);
+  }
+  async function updateLimits() {
+    try {
+      const response = await fetch(endpoint + '?limites=1', {cache:'no-store'});
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      scheduleRefresh(data.atualizarEm);
+      if (today === data.today && entrada.min === data.minEntrada) return;
+      today = data.today;
+      entrada.min = data.minEntrada;
+      minimum = data.minSaida;
+      document.querySelector('#closed-today').hidden = entrada.min === today;
+      if (entrada.value && entrada.value < entrada.min) entrada.value = saida.value = '';
+      if (month < entrada.min.slice(0,7)) month = entrada.min.slice(0,7);
+      limits();
+      render();
+      quote();
+    } catch {
+      scheduleRefresh(30);
+    }
+  }
+  scheduleRefresh(Number(calendar.dataset.refresh));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateLimits();
+  });
   let month = (entrada.value || entrada.min).slice(0, 7);
   let version = 0, quoteId = 0;
 
@@ -44,7 +74,7 @@ if (calendar) {
     const leaving = start && !saida.value;
     clear.hidden = !start && !saida.value;
     message.textContent = !start ? (packageDays?'Escolha a entrada para o pacote de '+packageDays+' diária(s)':'Escolha a data de entrada') :
-      !end ? 'Entrada em ' + short(start) + ' · Escolha a saída' :
+      !saida.value ? 'Entrada em ' + short(start) + ' · Escolha a saída' :
       short(start) + ' → ' + short(end) + ' · ' + nights(start, end);
     for (const button of days.querySelectorAll('button')) {
       const {date, free, blocked} = button.dataset;
@@ -133,7 +163,7 @@ if (calendar) {
         button.append(String(i), document.createElement('span'));
         const shut = closed.includes(weekday || 7);
         Object.assign(button.dataset, {date, free, blocked: Number(date < entrada.min || shut),
-          label: shut ? 'Fechado' : free ? free + (free === 1 ? ' vaga' : ' vagas') : 'Lotado'});
+          label: date < today ? '—' : shut ? 'Fechado' : date < entrada.min ? 'Encerrado' : free ? free + (free === 1 ? ' vaga' : ' vagas') : 'Lotado'});
         button.onclick = () => {
           if (entrada.value && !saida.value && date > entrada.value) {
             saida.value = date;

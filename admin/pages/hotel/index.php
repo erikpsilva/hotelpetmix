@@ -68,9 +68,10 @@ $data=[
 ?>
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="<?=ADMIN_BASE_URL?>/pages/hotel/tema.js"></script>
 <title>Painel | <?=esc($site['titulo'])?></title>
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
-<link rel="stylesheet" href="<?=ADMIN_BASE_URL?>/pages/hotel/panel.css">
+<link rel="stylesheet" href="<?=ADMIN_BASE_URL?>/pages/hotel/panel.css?v=<?=filemtime(__DIR__ . '/panel.css')?>">
 </head><body>
 <aside><img class="logo" src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix">
 <div class="hotel"><i class="fa-solid fa-house"></i><div><b><?=esc($site['titulo'])?></b><small><?=$demo?'Demonstração local':'Meu estabelecimento'?></small></div></div>
@@ -91,5 +92,5 @@ $data=[
 <script src="<?=BASE_URL?>/scripts/senha.js"></script>
 <script src="<?=BASE_URL?>/scripts/modal.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/loja.js"></script>
-<script src="<?=ADMIN_BASE_URL?>/pages/hotel/panel.js"></script>
+<script src="<?=ADMIN_BASE_URL?>/pages/hotel/panel.js?v=<?=filemtime(__DIR__ . '/panel.js')?>"></script>
 </body></html>

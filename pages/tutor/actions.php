@@ -60,8 +60,17 @@ function tutorAction(): void
         tutorRedirect($action==='cadastro'?'Sua conta foi criada.':'Você entrou na conta.',$trip);
     }
     ensure((bool)$tutorId,'Entre para continuar.');
+    if ($action==='revisar' && $trip && isset($_POST['ficha'])) {
+        $id=(int)field('ficha');
+        $owned=array_column(rows('SELECT id FROM pets WHERE tutor_id=? AND especie_id=?',[$tutorId,$selected]),'id');
+        ensure(!$id || in_array($id,$owned,true),'Pet indisponível.');
+        $account['selecionados']=[$cartKey=>array_values(array_intersect($owned,(array)($_POST['pets']??[])))];
+        $account['extrasDraft']=[$cartKey=>array_keys(cotarExtras((array)($_POST['extras']??[]),$account['selecionados'][$cartKey]))];
+        $account['rascunho']=[$cartKey=>mb_substr(field('observacoes'),0,2000)];
+        tutorRedirect('', $trip+['pet'=>$id]);
+    }
     if ($action==='limpar_carrinho') {
-        unset($account['carrinho'],$account['selecionados'],$account['estadia']);
+        unset($account['extrasDraft'],$account['rascunho'],$account['carrinho'],$account['selecionados'],$account['estadia']);
         tutorRedirect('Carrinho limpo. Seus pets continuam cadastrados.');
     }
     $db->beginTransaction();
@@ -92,8 +101,10 @@ function tutorAction(): void
         $owned=array_column(rows('SELECT id FROM pets WHERE tutor_id=? AND especie_id=?',[$tutorId,$selected]),'id');
         ensure(!array_diff($ids,$owned),'Confira os pets selecionados.');
         ensure((int)field('preco_cartao')===$quote['prices']['cartao'] && (int)field('preco')===$quote['cents'],'O valor mudou. Confira o total atualizado.');
+        $extras=cotarExtras((array)($_POST['extras']??[]),$ids);
         $account['selecionados']=[$cartKey=>$ids];
-        $account['carrinho']=['key'=>$cartKey,'ids'=>$ids,'prices'=>$quote['prices'],
+        unset($account['extrasDraft'],$account['rascunho']);
+        $account['carrinho']=['key'=>$cartKey,'ids'=>$ids,'extras'=>$extras,'prices'=>$quote['prices'],
             'notes'=>mb_substr(field('observacoes'),0,2000),'token'=>bin2hex(random_bytes(24))];
         $db->commit();
         tutorRedirect('', $trip+['pagamento'=>1]);
@@ -104,7 +115,13 @@ function tutorAction(): void
         ensure(in_array($method,['pix','cartao'],true) && isset($cart['prices'][$method]),'Confira a forma de pagamento.');
         $unit=$cart['prices'][$method];
         $id=reserveStay($tutorId,$cart['ids'],$selected,$start,$end,$unit,$cart['notes'],$method);
-        $total=$unit*count($cart['ids']);
+        $extras=$cart['extras']??[];
+        ensure(cotarExtras(array_keys($extras),$cart['ids'],true)===$extras,'Os serviços mudaram. Confira os preços e revise a reserva.');
+        $total=totalReserva($cart,$method);
+        if ($extras) {
+            $snapshot=array_map(fn($x)=>['pet'=>$x['pet'],'nome'=>$x['nome'],'valor'=>$x[$method]],$extras);
+            rows('UPDATE reservas SET extras=?,total_centavos=? WHERE id=?',[json_encode($snapshot,JSON_THROW_ON_ERROR),$total,$id]);
+        }
         if ($conta['modo']!=='offline') {
             $nome=rows('SELECT nome FROM tutores WHERE id=?',[$tutorId])[0]['nome'];
             $ref=cobrarHotel('reserva',"Hospedagem #$id · $start a $end",$total,$method,$id,$nome);
@@ -120,7 +137,7 @@ function tutorAction(): void
         $message='Solicitação cancelada.';
     } else throw new DomainException('Ação inválida.');
     $db->commit();
-    if ($action==='finalizar') unset($account['carrinho'],$account['selecionados'],$account['estadia']);
+    if ($action==='finalizar') unset($account['extrasDraft'],$account['rascunho'],$account['carrinho'],$account['selecionados'],$account['estadia']);
     if (isset($ref) && !$localPayment) {
         header('Location: '.$publicUrl.'?pagar='.$ref,true,303);exit;
     }

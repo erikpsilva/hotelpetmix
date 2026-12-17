@@ -28,7 +28,7 @@ $features = [
     <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel <?=$offer?'por '.$price.' por mês':'com o HotelPetMix'?>.">
     <link rel="stylesheet" href="./assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="./styles/style.min.css?v=<?= filemtime(ROOT . '/styles/style.min.css') ?>">
-    <link rel="stylesheet" href="./pages/inicio/pacotes.css">
+    <link rel="stylesheet" href="./pages/inicio/pacotes.css?v=<?=filemtime(__DIR__.'/pacotes.css')?>">
     <script defer src="./pages/inicio/home.js"></script>
 </head>
 <body class="sales" id="topo">
