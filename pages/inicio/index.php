@@ -4,10 +4,11 @@ declare(strict_types=1);
 require_once ROOT.'/config/preferencias.php';
 $db=getDbConnection();
 $prefs=preferenciasPlataforma($db);
-$offer=$db->query("SELECT nome,mensalidade FROM planos WHERE codigo='completo' AND ativo=1")->fetch();
-$plan=$offer['mensalidade']??false;
+require_once ROOT.'/config/pacotes.php';
+$offers=array_filter(pacotesPublicos($db),fn($p)=>$p['ativo']);
+$offer=reset($offers);
 $escape=static fn($v)=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
-$price=$plan===false?'Plano indisponível':'R$ '.number_format((float)$plan,2,',','.');
+$price=$offer['media']??'Plano indisponível';
 $checkout=BASE_URL.'/contratar';
 $features = [
     ['calendar-days', 'Agenda e disponibilidade', 'Defina horários por dia da semana, inclusive plantões de 24 horas. A agenda mostra as vagas de cada espécie no período escolhido.'],
@@ -27,6 +28,7 @@ $features = [
     <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel <?=$offer?'por '.$price.' por mês':'com o HotelPetMix'?>.">
     <link rel="stylesheet" href="./assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="./styles/style.min.css?v=<?= filemtime(ROOT . '/styles/style.min.css') ?>">
+    <link rel="stylesheet" href="./pages/inicio/pacotes.css">
     <script defer src="./pages/inicio/home.js"></script>
 </head>
 <body class="sales" id="topo">
@@ -36,7 +38,7 @@ $features = [
         <nav id="links" aria-label="Principal">
             <a href="#recursos">Recursos</a>
             <a href="#agenda">Como funciona</a>
-            <a href="#plano">Plano e preço</a>
+            <a href="#plano">Planos e preços</a>
             <a href="#duvidas">Dúvidas</a>
         </nav>
         <a class="btn" href="<?=$checkout?>">Contratar agora <i class="fa-solid fa-arrow-right"></i></a>
@@ -49,7 +51,7 @@ $features = [
             <span class="label"><i class="fa-solid fa-paw"></i> Gestão para hotéis de pets</span>
             <h1>Seu hotel pet<br>mais <em>organizado.</em></h1>
             <p>Controle reservas, vagas e diárias, conheça cada pet e tenha um site com a sua marca. Tudo em um só lugar.</p>
-            <div class="price"><?php if ($offer): ?>Por apenas <strong><?=$price?></strong> /mês<?php else: ?>Contratações indisponíveis<?php endif ?></div>
+            <div class="price"><?php if ($offer): ?><strong><?=$price?></strong> /mês no plano <?=strtolower($offer['periodo'])?><?php else: ?>Contratações indisponíveis<?php endif ?></div>
             <div class="actions">
                 <a class="btn" href="<?=$checkout?>">Contrate a plataforma <i class="fa-solid fa-arrow-right"></i></a>
                 <a href="#agenda"><i class="fa-regular fa-circle-play"></i> Ver como funciona</a>
@@ -105,20 +107,24 @@ $features = [
         </div>
     </section>
     <section id="plano">
-        <div class="wrap split">
-            <div>
-                <span class="eyebrow">Plano mensal</span>
-                <h2>Seu hotel com endereço próprio na internet</h2>
-                <p>Após a confirmação do pagamento, o HotelPetMix cria automaticamente seu painel, sua agenda e seu site. Você escolhe o endereço e personaliza a página pelo painel.</p>
-                <b>Exemplo · dogfeliz.hotelpetmix.com.br</b>
+        <div class="wrap">
+            <span class="eyebrow">Planos e preços</span>
+            <h2>Escolha por quanto tempo contratar</h2>
+            <p class="plans-intro">Todos os planos incluem site personalizado, agenda, reservas online e gestão de tutores, pets e pagamentos. Seu painel é criado após a confirmação do pagamento.</p>
+            <div class="plan-grid">
+            <?php foreach ($offers as $p):
+                $saving=isset($offers['completo'])?round($offers['completo']['mensalidade']*$p['meses']-$p['mensalidade'],2):0; ?>
+                <div class="offer <?=$p['meses']===12?'best':''?>">
+                    <h3><?=$p['periodo']?></h3>
+                    <div class="price"><strong><?=$p['media']?></strong> /mês</div>
+                    <b><?=$p['total']?> <?=$p['ciclo']?></b>
+                    <?php if ($saving>0): ?><span>Economize R$ <?=number_format($saving,2,',','.')?></span><?php endif ?>
+                    <small><?=$p['meses']===1?'Cobrança mensal':'Média mensal com pagamento integral'?></small>
+                    <a class="btn" href="<?=$checkout?>?plano=<?=$p['codigo']?>">Contratar <?=strtolower($p['periodo'])?> <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+            <?php endforeach ?>
             </div>
-            <div class="offer">
-                <h3><?=$escape($offer['nome']??'Plano indisponível')?></h3>
-                <?php if ($offer): ?><div class="price"><strong><?=$price?></strong> /mês</div><?php endif ?>
-                <p>Site personalizado, agenda, reservas online e gestão de tutores e pets.</p>
-                <a class="btn" href="<?=$checkout?>"><i class="fa-solid fa-arrow-right"></i> Contrate a plataforma</a>
-                <small>Cadastre seu hotel e escolha seu endereço aqui mesmo.</small>
-            </div>
+            <?php if (!$offers): ?><p class="plans-intro">Contratações indisponíveis.</p><?php endif ?>
         </div>
     </section>
     <section class="wrap" id="duvidas">

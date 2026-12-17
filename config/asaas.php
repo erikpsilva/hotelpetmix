@@ -81,6 +81,11 @@ final class AsaasErro extends RuntimeException
 function asaas(string $ambiente, string $metodo, string $caminho, ?array $corpo = null): array
 {
     $config = asaasConfig($ambiente) ?? throw new AsaasErro('Pagamento online não configurado.');
+    return asaasHttp($config,$metodo,$caminho,$corpo);
+}
+
+function asaasHttp(array $config,string $metodo,string $caminho,?array $corpo): array
+{
     $curl = curl_init($config['url'] . $caminho);
     curl_setopt_array($curl, [
         CURLOPT_CUSTOMREQUEST => $metodo,
@@ -110,7 +115,7 @@ function asaas(string $ambiente, string $metodo, string $caminho, ?array $corpo 
         $mensagem = in_array($status, [401, 403], true)
             ? 'Pagamento online indisponível no momento. Tente novamente mais tarde.'
             : ($json['errors'][0]['description'] ?? 'O Asaas recusou a operação.');
-        error_log("HotelPetMix: Asaas ($ambiente) $metodo " . strtok($caminho, '?') . " respondeu $status");
+        error_log("HotelPetMix: Asaas $metodo " . strtok($caminho, '?') . " respondeu $status");
         throw new AsaasErro((string)$mensagem, $status);
     }
     return $json;

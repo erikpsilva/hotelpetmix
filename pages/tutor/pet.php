@@ -1,20 +1,21 @@
 <?php
 declare(strict_types=1);
 if (!defined('ROOT') || !$editing) exit;
-$id=(int)$_GET['pet'];
+$id=(int)($_GET['pet']??0);
 $pet=array_column($pets,null,'id')[$id]??[];
 if ($id && !$pet) { echo '<p>Pet indisponível.</p>'; return; }
 $value=fn($name)=>$_POST[$name]??$pet[$name]??'';
 $chosen=(int)($value('especie_id')?:$selected);
 ?>
 <section class="profile">
-<div class="line"><h2><?=$id?'Ficha do pet':'Novo pet'?></h2><a href="<?=pageLink()?>">Voltar</a></div>
+<?php if ($trip && !$matching): ?><p>Cadastre seu pet para continuar. A ficha ficará salva na sua conta.</p><?php endif ?>
+<div class="line"><h2><?=$id?'Ficha do pet':'Novo pet'?></h2><a href="<?=$trip && !$matching ? esc($agenda) : pageLink()?>">Voltar</a></div>
 <form method="post" enctype="multipart/form-data">
 <?php hiddenAction('pet')?><input type="hidden" name="id" value="<?=$id?>">
 <div class="pair">
 <label>Nome do pet<input name="nome" required maxlength="100" value="<?=esc($value('nome'))?>"></label>
 <label>Espécie<select required name="especie_id"><option value="">Selecione</option>
-<?php foreach ($species as $e): if (!$e['atende'] && $e['id']!==($pet['especie_id']??null)) continue; ?>
+<?php foreach ($species as $e): if ($trip && !$id && $e['id']!==$selected) continue; if (!$e['atende'] && $e['id']!==($pet['especie_id']??null)) continue; ?>
 <option value="<?=$e['id']?>" <?=$e['id']===$chosen?'selected':''?>><?=esc($e['nome'])?></option>
 <?php endforeach ?></select></label>
 <label>Sexo<select name="sexo" required><?php foreach (['desconhecido'=>'Não sei','macho'=>'Macho','femea'=>'Fêmea'] as $k=>$label): ?>

@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS reservas (
     entrada DATE NOT NULL,
     saida DATE NOT NULL,
     estado ENUM('solicitada','confirmada','hospedado','concluida','cancelada') NOT NULL DEFAULT 'solicitada',
+    pagamento_demo_centavos BIGINT UNSIGNED NULL,
     check_in DATETIME,
     check_out DATETIME,
     observacoes TEXT,

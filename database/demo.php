@@ -43,6 +43,23 @@ function instalarDemo(PDO $db, string $password): void
     $db->exec("INSERT INTO financeiro(tipo,descricao,valor,vencimento,quitado_em) VALUES
     ('receita','Hospedagens da semana',1425,CURDATE(),NOW()),('despesa','Material de limpeza',120,CURDATE(),NOW()),
     ('receita','Diárias de Mel',190,CURDATE(),NULL)");
+    simularCarteiraDemo($db);
+}
+
+function simularCarteiraDemo(PDO $db): void
+{
+    if ($db->query('SELECT DATABASE()')->fetchColumn() !== 'hpmdemo') {
+        throw new LogicException('Use apenas o banco da demonstração.');
+    }
+    if ($db->query("SELECT 1 FROM carteira WHERE ambiente='demo' LIMIT 1")->fetchColumn()) return;
+
+    // Valores em centavos. Movimentos fictícios sem cobrança ou transferência externa.
+    $db->exec("INSERT INTO carteira
+        (referencia,ambiente,tipo,descricao,pessoa,metodo,bruto,taxa,estado) VALUES
+        (LEFT(SHA2('hpmdemo-link-1',256),48),'demo','link','Link de teste','Camila Alves','pix',10000,0,'disponivel'),
+        (LEFT(SHA2('hpmdemo-saque-1',256),48),'demo','saque','Saque de teste',NULL,'pix',1000,100,'disponivel'),
+        (LEFT(SHA2('hpmdemo-saque-2',256),48),'demo','saque','Saque de teste',NULL,'pix',2000,100,'disponivel'),
+        (LEFT(SHA2('hpmdemo-reserva-1',256),48),'demo','reserva','Pacote de 5 diárias de teste','Bruno Lima','cartao',45000,0,'disponivel')");
 }
 
 if (realpath($argv[0]) === __FILE__) {

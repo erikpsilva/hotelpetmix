@@ -23,6 +23,15 @@ function concluirMigracoes(PDO $db, string $dir): void
     if (!is_file($segredoAsaas)) {
         echo "      Para cobrar, copie database/runtime/asaas.exemplo.json para $segredoAsaas e preencha as chaves.\n";
     }
+    require_once __DIR__.'/006_reservas.php';
+    migrarCheckoutTutor($db);
+    $db->exec(file_get_contents(__DIR__ . '/administradores.sql'));
+    echo "007 - Gestão de administradores da central verificada.\n";
+    migrarLoja($db);
+    $db->exec(file_get_contents(__DIR__.'/009_pacotes.sql'));
+    echo "009 - Pacotes de assinatura verificados.\n";
+    require_once __DIR__.'/010_tarifas.php';
+    migrarTarifas($db);
     if (getenv('HPM_ADMIN_PASSWORD') === false) {
         echo "002 - Cadastro opcional da central disponível em database/admin.ps1.\n";
         return;

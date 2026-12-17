@@ -26,7 +26,7 @@ function hotelSubdomain(): ?string
     exit;
 }
 
-function getDbConnection(): PDO
+function getDbConnection(bool $centralOnly=false): PDO
 {
     $password = getenv('HOTELPETMIX_DB_PASSWORD');
     $localSecret = dirname(__DIR__, 3) . '/hotelpetmix-runtime/secrets/app-password';
@@ -54,6 +54,7 @@ function getDbConnection(): PDO
             $password,
             $options
         );
+        if ($centralOnly) return $central;
         $slug = hotelSubdomain();
         if ($slug === null) {
             return $central;

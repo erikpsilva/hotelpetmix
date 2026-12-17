@@ -7,8 +7,8 @@ $cover=$photos?'?imagem='.$photos[0]['arquivo']:BASE_URL.'/images/quintal.png';
 $number=$site['whatsapp'];
 $contact=$number?'https://wa.me/'.$number:'#contato';
 $selected=(int)($_GET['especie']??0);
-$start=(string)($_GET['entrada']??$today);
-$end=(string)($_GET['saida']??date('Y-m-d',strtotime('+1 day')));
+$start=(string)($_GET['entrada']??'');
+$end=(string)($_GET['saida']??'');
 require_once ROOT.'/config/forms.php';
 require_once ROOT.'/config/availability.php';
 if (isset($_GET['mes'])) {
@@ -21,16 +21,24 @@ if (isset($_GET['mes'])) {
 }
 $result='';
 $request='';
+$detail='';
 if ($selected) {
     try {
         $quote=quoteStay($selected,$start,$end);
         $free=$quote['free'];
         $days=$quote['days'];
-        $result="$free ".($free===1?'vaga disponível':'vagas disponíveis')." · $days ".($days===1?'noite':'noites').' · '.brl($quote['cents']/100).' por pet';
-        if (!$preview) $request=$tutorUrl.'?'.http_build_query(['especie'=>$selected,'entrada'=>$start,'saida'=>$end]);
+        $result=($quote['prices']['promocao']?'Pacote promocional · ':'').resumoPreco($quote['prices']).' por pet';
+        $detail=$days.($days===1?' diária':' diárias').' · '.$free.($free===1?' vaga disponível':' vagas disponíveis');
+        $request=$tutorUrl.'?'.http_build_query(['especie'=>$selected,'entrada'=>$start,'saida'=>$end]);
     } catch (DomainException $e) {
         $result=$e->getMessage();
     }
+}
+if (isset($_GET['cotacao'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(compact('result','detail','request'));
+    exit;
 }
 function brand(array $site): void { ?>
 <a class="brand" href="#inicio"><?php if ($site['logo']): ?><img src="?imagem=<?=esc($site['logo'])?>" alt="<?=esc($site['titulo'])?>"><?php else: ?><i class="fa-solid fa-paw"></i> <?=esc($site['titulo'])?><?php endif ?></a>
@@ -59,12 +67,13 @@ function brand(array $site): void { ?>
 <svg viewBox="0 0 90 65" aria-hidden="true"><path d="M12 57L3 28M34 44L32 6M54 49L76 19"/></svg>
 </div>
 </section>
+<?php require __DIR__.'/vitrine.php'; ?>
 <section class="wrap booking" id="agenda">
 <h2>Quando seu pet vem?</h2>
 <?php if ($available): ?>
 <form action="<?=esc($publicUrl)?>#agenda">
 <label>Qual é o seu pet?<select name="especie" required><option value="">Escolha a espécie</option>
-<?php foreach ($available as $e): ?><option data-vagas="<?=$e['vagas']?>" value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · <?=brl($e['diaria'])?>/noite</option><?php endforeach ?>
+<?php foreach ($available as $e): ?><option data-vagas="<?=$e['vagas']?>" value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · Pix <?=brl($e['diaria'])?> · Cartão <?=brl($e['diaria_cartao']??$e['diaria'])?></option><?php endforeach ?>
 </select></label>
 <label>Entrada<input type="date" name="entrada" min="<?=$today?>" value="<?=esc($start)?>" required></label>
 <label>Saída<input type="date" name="saida" min="<?=date('Y-m-d',strtotime('+1 day'))?>" value="<?=esc($end)?>" required></label>
@@ -72,10 +81,11 @@ function brand(array $site): void { ?>
 </form>
 <div id="calendar" hidden data-closed="<?=esc(implode(',',array_column(array_filter($hours,fn($h)=>$h['modo']==='fechado'),'dia_semana')))?>">
 <div class="row"><button type="button" aria-label="Mês anterior">‹</button><b></b><button type="button" aria-label="Próximo mês">›</button></div>
-<p aria-live="polite"></p><div class="days"></div>
+<div class="range-guide"><p aria-live="polite"></p><button type="button" class="clear-range" hidden>Limpar datas</button></div>
+<div class="days"></div>
 <small>Vagas por noite · Dias fechados permitem pernoite, sem entrada nem saída.</small>
 </div>
-<?php if ($result): ?><div class="answer" role="status"><?=esc($result)?><?php if ($request): ?> <a class="btn" href="<?=esc($request)?>">Continuar reserva →</a><?php endif ?></div><?php endif ?>
+<?php if ($result): ?><div class="answer" role="status"><div><?=esc($result)?><?php if ($detail): ?><div class="calculation"><?=esc($detail)?></div><?php endif ?></div><?php if ($request): ?> <a class="btn" href="<?=esc($request)?>">Ir para o checkout →</a><?php endif ?></div><?php endif ?>
 <?php else: ?><p>Agenda ainda não aberta.</p><?php endif ?>
 </section>
 <?php if ($offers): ?>

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/tarifas.php';
+
 function preferenciasPlataforma(PDO $db): array
 {
     $values = [
@@ -17,5 +19,5 @@ function preferenciasPlataforma(PDO $db): array
     foreach ($db->query('SELECT valores FROM configuracoes') as $row) {
         $values = array_replace($values, json_decode($row['valores'], true, 16, JSON_THROW_ON_ERROR));
     }
-    return $values;
+    return $values + TARIFAS_PADRAO;
 }

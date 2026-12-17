@@ -90,7 +90,7 @@ try {
                 [$assinatura['id'], $provedor, $cobranca['id'], number_format((float)$cobranca['value'], 2, '.', ''), $vencimento]);
             registrarEvento($db, (int)$db->lastInsertId(), $provedor, $eventoId);
             asaasSql($db, "UPDATE assinaturas SET estado='ativa',
-                proximo_vencimento=GREATEST(COALESCE(proximo_vencimento,'1000-01-01'),DATE_ADD(?, INTERVAL 1 MONTH)) WHERE id=?",
+                proximo_vencimento=GREATEST(COALESCE(proximo_vencimento,'1000-01-01'),DATE_ADD(?, INTERVAL (SELECT meses FROM planos WHERE planos.id=assinaturas.plano_id) MONTH)) WHERE id=?",
                 [$vencimento, $assinatura['id']]);
         }
     } elseif ($tipo === 'PAYMENT_OVERDUE') {

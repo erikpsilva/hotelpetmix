@@ -47,3 +47,9 @@ document.querySelectorAll('form').forEach(form=>{
   if(button&&button.classList.contains('primary')){button.setAttribute('aria-busy','true');button.textContent='Processando…'}
  });
 });
+
+document.querySelectorAll('.packages input').forEach(input=>input.addEventListener('change',()=>{
+ const label=input.closest('label');
+ document.querySelector('#plan-title').textContent=label.querySelector('b').textContent;
+ document.querySelector('#plan-price').textContent=label.querySelector('small').textContent;
+}));

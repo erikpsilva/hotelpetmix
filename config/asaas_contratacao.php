@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Contratação da plataforma com cobrança no Asaas. Usado pelo checkout, pelo webhook e pela fila.
-// Cada pedido (contratacoes) vira um cliente + uma assinatura mensal no Asaas; a primeira cobrança paga cria o hotel.
+// Cada pedido (contratacoes) vira um cliente + uma assinatura recorrente no Asaas; a primeira cobrança paga cria o hotel.
 // O pedido guarda em asaas_ambiente onde foi criado: trocar o ambiente na central não mistura cobranças.
 
 require_once __DIR__ . '/asaas.php';
@@ -56,13 +56,15 @@ function asaasGarantirCliente(PDO $db, array &$order): string
 function asaasNovaAssinatura(PDO $db, array &$order, string $forma, array $extra = []): array
 {
     $amb = $order['asaas_ambiente'];
+    $meses=(int)asaasSql($db,'SELECT meses FROM planos WHERE id=? AND ativo=1 AND mensalidade=?',[$order['plano_id'],$order['valor']])->fetchColumn();
+    $cycle=match($meses){1=>'MONTHLY',6=>'SEMIANNUALLY',12=>'YEARLY',default=>throw new DomainException('Plano alterado. Revise a contratação.')};
     $assinatura = asaas($amb, 'POST', '/subscriptions', [
         'customer' => asaasGarantirCliente($db, $order),
         'billingType' => $forma === 'pix' ? 'PIX' : 'CREDIT_CARD',
         'value' => (float)$order['valor'],
         'nextDueDate' => date('Y-m-d'),
-        'cycle' => 'MONTHLY',
-        'description' => 'HotelPetMix · plano completo · ' . $order['subdominio'] . '.hotelpetmix.com.br',
+        'cycle' => $cycle,
+        'description' => "HotelPetMix · ".($meses===1?'Mensal':($meses===6?'Semestral':'Anual'))." · " . $order['subdominio'] . '.hotelpetmix.com.br',
         'externalReference' => 'contratacao-' . $order['id'],
     ] + $extra);
     $cobrancas = asaas($amb, 'GET', '/subscriptions/' . rawurlencode($assinatura['id']) . '/payments');
@@ -199,8 +201,8 @@ function asaasConcluir(PDO $db, array $order, array $cobranca): void
         [$order['hotel'], $order['subdominio'], $order['responsavel'], $order['email'], $order['telefone'], $order['cpf']]);
     $hotel = (int)$db->lastInsertId();
     asaasSql($db, "INSERT INTO assinaturas(hotel_id,plano_id,valor_mensal,estado,inicio,proximo_vencimento,referencia_externa)
-        VALUES (?,?,?,'ativa',CURDATE(),DATE_ADD(?, INTERVAL 1 MONTH),?)",
-        [$hotel, $order['plano_id'], $order['valor'], $vencimento, $cobranca['subscription'] ?? $order['asaas_assinatura']]);
+        VALUES (?,?,?,'ativa',CURDATE(),DATE_ADD(?, INTERVAL (SELECT meses FROM planos WHERE id=?) MONTH),?)",
+        [$hotel, $order['plano_id'], $order['valor'], $vencimento, $order['plano_id'], $cobranca['subscription'] ?? $order['asaas_assinatura']]);
     $assinatura = (int)$db->lastInsertId();
     asaasSql($db, "INSERT INTO pagamentos(assinatura_id,provedor,referencia,valor,competencia,estado,confirmado_em)
         VALUES (?,?,?,?,?,'confirmado',NOW())", [$assinatura, $provedor, $cobranca['id'], $valor, $vencimento]);

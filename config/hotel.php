@@ -29,6 +29,9 @@ $today=date('Y-m-d');
 $publicUrl=BASE_URL.($demo?'/demo':'/');
 $tutorUrl=rtrim($publicUrl,'/').'/tutor';
 $hotelKey=$db->query('SELECT DATABASE()')->fetchColumn();
+require_once ROOT.'/config/loja.php';
+require_once ROOT.'/config/carteira.php';
+$conta=contaHotel();
 $adminUrl=BASE_URL.($demo?'/admin/demo':'/admin/inicio');
 $week=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 $preview=false;
@@ -51,7 +54,7 @@ if (!$panel) {
 }
 if (isset($_GET['imagem'])) {
     $file=(string)$_GET['imagem'];
-    $linked=rows('SELECT id FROM fotos WHERE arquivo=? UNION SELECT id FROM site WHERE logo=?',[$file,$file]);
+    $linked=rows('SELECT id FROM fotos WHERE arquivo=? UNION SELECT id FROM site WHERE logo=? UNION SELECT id FROM banners WHERE arquivo=?',[$file,$file,$file]);
     if (!$panel && $tutorId && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=? AND tutor_id=?',[$file,$tutorId]);
     if ($panel && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=?',[$file]);
     if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D',$file,$match) || !is_file("$mediaDir/$file")
@@ -61,6 +64,10 @@ if (isset($_GET['imagem'])) {
     }
     header('Content-Type: image/'.($match[1]==='jpg'?'jpeg':$match[1]));
     readfile("$mediaDir/$file");
+    exit;
+}
+if (!$panel && isset($_GET['pagar'])) {
+    require ROOT.'/pages/hotel/cobranca.php';
     exit;
 }
 $species=rows('SELECT * FROM especies ORDER BY id');

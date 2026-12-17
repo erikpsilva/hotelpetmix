@@ -28,7 +28,7 @@ openDialog('assinatura','Nova assinatura'); ?>
 <?php endif; endforeach ?></select></label>
 <label>Plano<select name="plano_id" required>
 <?php foreach (queryCentral('SELECT * FROM planos WHERE ativo=1 ORDER BY nome') as $plan): ?>
-<option value="<?=$plan['id']?>"><?=h($plan['nome'])?> · <?=reais($plan['mensalidade'])?> / mês</option>
+<option value="<?=$plan['id']?>"><?=h($plan['nome'])?> · <?=reais($plan['mensalidade'])?> <?=$plan['meses']===1?'/ mês':'/ '.$plan['meses'].' meses'?></option>
 <?php endforeach ?></select></label>
 <label>Primeiro vencimento<input type="date" name="vencimento" required value="<?=$today?>"></label>
 <small>O contrato inicia pendente e passa a ativo após a primeira confirmação de pagamento.</small>

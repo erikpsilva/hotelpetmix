@@ -63,3 +63,12 @@ textarea{display:block;width:100%;border-radius:12px;padding:12px;margin-top:6px
 .copy{border:1px solid #0c655b;border-radius:24px;padding:10px 18px;margin-top:10px}
 .copy:hover{text-decoration:none;background:#eaf7f1}
 button[disabled],.primary[aria-busy=true]{opacity:.65;cursor:progress}
+
+.packages{min-width:0;border:0;padding:0;margin:22px 0;display:grid;gap:8px}
+.packages legend{font-weight:700;margin-bottom:10px}
+.packages label{display:flex;align-items:center;gap:12px;border:1px solid #c8dbd6;padding:14px;border-radius:14px;margin:0;cursor:pointer}
+.packages label:has(:checked){border-color:#087061;background:#eaf8f1;box-shadow:inset 0 0 0 1px #087061}
+.packages input{width:18px;height:18px;margin:0;accent-color:#086758;flex:none}
+.packages label small{display:block;margin:4px 0 0;font-weight:400}
+.packages strong{margin-left:auto;white-space:nowrap}
+@media(max-width:480px){.packages label{display:grid;grid-template-columns:auto 1fr;gap:5px 10px}.packages strong{grid-column:2;margin:0}}

@@ -56,6 +56,11 @@ else:
     <?php if ($draft): ?><div class="pref-warn"><b>Automação pendente</b><br><?=$tab==='emails'?'O envio de e-mails ainda não foi conectado. Salvar não envia mensagens.':'Ainda não há rotina de cópias automáticas. Salvar a política não cria nem remove arquivos.'?></div><?php endif ?>
     <div class="pref-grid">
     <?php switch ($tab):
+        case 'tarifas':
+            foreach (['tar_pix'=>'Pix por recebimento (R$)','tar_saque'=>'Saque Pix (R$)','tar_fixo'=>'Parcela fixa do cartão (R$)',
+                'tar_32'=>'Cartão em 32 dias (%)','tar_15'=>'Cartão em 15 dias (%)','tar_2'=>'Cartão em até 2 dias úteis (%)'] as $key=>$label)
+                entrada($key,$label,'number','required min="0" max="99.99" step="0.01"');
+            break;
         case 'geral':
             entrada('empresa','Empresa responsável','text','required maxlength="100"');
             entrada('suporte','E-mail público de suporte','email','placeholder="suporte@exemplo.com.br"');

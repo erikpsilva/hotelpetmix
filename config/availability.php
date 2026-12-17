@@ -27,11 +27,12 @@ function quoteStay(int $id, string $start, string $end, bool $lock = false): arr
     $free = $animal['vagas'] - $peak;
     ensure($free > 0, 'Sem vagas para todas as noites. Escolha outro período.');
     $days = (new DateTimeImmutable($start))->diff(new DateTimeImmutable($end))->days;
-    $cents = (int) round(100 * $animal['diaria']) * $days;
-    return compact('animal','free','days','cents','windows');
+    $prices=tarifas($animal,$days,$lock);
+    $cents=$prices['pix'];
+    return compact('animal','free','days','cents','windows','prices');
 }
 
-function reserveStay(int $owner, array $pets, int $speciesId, string $start, string $end, int $quoted, string $notes): int
+function reserveStay(int $owner, array $pets, int $speciesId, string $start, string $end, int $quoted, string $notes, string $method='pix'): int
 {
     global $db;
     $pets = array_unique(array_map('intval', $pets));
@@ -39,7 +40,7 @@ function reserveStay(int $owner, array $pets, int $speciesId, string $start, str
     ensure(count($pets)>0, 'Escolha ao menos um pet.');
     $quote = quoteStay($speciesId, $start, $end, true);
     ensure(count($pets) <= $quote['free'], 'Não há vagas para todos os pets nesse período.');
-    ensure($quoted === $quote['cents'], 'A diária mudou. Confira o novo valor antes de continuar.');
+    ensure($quoted === ($quote['prices'][$method]??null), 'A diária mudou. Confira o novo valor antes de continuar.');
     rows('INSERT INTO reservas(tutor_id,entrada,saida,observacoes) VALUES(?,?,?,?)', [$owner,$start,$end,$notes]);
     $id = (int)$db->lastInsertId();
     foreach ($pets as $pet) {
@@ -48,5 +49,6 @@ function reserveStay(int $owner, array $pets, int $speciesId, string $start, str
         rows('INSERT INTO reserva_pets(reserva_id,tutor_id,pet_id,especie_id,diaria,fornece_racao) VALUES (?,?,?,?,?,?)',
             [$id,$owner,$pet,$speciesId,$quote['animal']['diaria'],$record['tutor_fornece_racao']]);
     }
+    rows('UPDATE reservas SET total_centavos=? WHERE id=?',[$quoted*count($pets),$id]);
     return $id;
 }

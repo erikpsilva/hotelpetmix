@@ -14,10 +14,14 @@ $local=pagamentoDemoLocal();
 $db=getDbConnection();
 require_once ROOT.'/config/preferencias.php';
 $prefs=preferenciasPlataforma($db);
-$plan=checkoutQuery("SELECT id,nome,mensalidade,pagamento_demo FROM planos WHERE ativo=1 AND codigo='completo'")->fetch();
-$simulation=$local && !$prefs['pausa'] && !empty($plan['pagamento_demo']);
+require_once ROOT.'/config/pacotes.php';
+$catalog=pacotesPublicos($db);
+$offers=array_filter($catalog,fn($p)=>$p['ativo']);
+$requested=field('plano') ?: (is_string($_GET['plano']??null)?$_GET['plano']:'');
+$plan=$requested===''?reset($offers):($offers[$requested]??false);
+$simulation=$local && !$prefs['pausa'] && !empty($catalog['completo']['pagamento_demo']) && (bool)$offers;
 // Com o Asaas configurado (credenciais + provedor Asaas na central), a cobrança real substitui a demo.
-$online=(bool)$plan && asaasDisponivel($prefs);
+$online=(bool)$offers && asaasDisponivel($prefs);
 if ($online) $simulation=false;
 $_SESSION['checkout']??=['key'=>bin2hex(random_bytes(32)),'csrf'=>bin2hex(random_bytes(32))];
 $sessionKey=hash('sha256',$_SESSION['checkout']['key']);
@@ -52,9 +56,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         http_response_code(422);
     }
 }
-$order=checkoutQuery('SELECT id,estado,hotel,responsavel,cpf,email,telefone,subdominio,valor,hotel_id,expira,forma,pix_copia_cola,pix_qr FROM contratacoes
+$order=checkoutQuery('SELECT id,plano_id,estado,hotel,responsavel,cpf,email,telefone,subdominio,valor,hotel_id,expira,forma,pix_copia_cola,pix_qr FROM contratacoes
     WHERE sessao=? AND (hotel_id IS NOT NULL OR expira>NOW())',[$sessionKey])->fetch()?:null;
 $step=!$order?1:($order['hotel_id']?3:((isset($_GET['editar'])||field('acao')==='dados')?1:2));
+if ($order && ($step!==1 || $requested==='')) {
+    $plan=array_column($catalog,null,'id')[$order['plano_id']]??false;
+}
+if ($step===1 && (!$plan || !$plan['ativo'])) $plan=reset($offers);
 $price=number_format((float)($step===1 ? ($plan['mensalidade']??0) : $order['valor']),2,',','.');
 $pending=$step===3 && $order['estado']==='paga';
 // Pix aguardando: a página consulta aqui e o servidor confere a cobrança no Asaas.
@@ -91,9 +99,9 @@ if (isset($_GET['status'])) {
 <header><a href="<?=BASE_URL?>/"><img src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix"></a><a href="<?=BASE_URL?>/">← Voltar ao site</a></header>
 <main>
 <aside>
-<span><?=out($plan['nome']??'Plano indisponível')?></span>
+<span id="plan-title"><?=out($plan['periodo']??'Plano indisponível')?></span>
 <h2>Seu hotel, do seu jeito.</h2>
-<?php if ($plan || $order): ?><p class="price"><b>R$ <?=$price?></b> / mês</p><?php endif ?>
+<?php if ($plan || $order): ?><p class="price" id="plan-price"><b>R$ <?=$price?></b> <?=out($plan['ciclo'])?></p><?php endif ?>
 <ul><li>Site com seu endereço e sua marca</li><li>Agenda, reservas e diárias</li><li>Cadastro de tutores e pets</li><li>Painel de gestão e financeiro</li></ul>
 <img src="<?=BASE_URL?>/images/hospedes.png" alt="">
 </aside>
@@ -109,6 +117,13 @@ if (isset($_GET['status'])) {
 <p><?=$online?'Preencha os dados do responsável. Na próxima etapa você paga com Pix ou cartão.':'Use dados fictícios nesta demonstração local. Nenhum valor será cobrado.'?></p>
 <form method="post" action="<?=$url?>">
 <?php orderForm() ?>
+<fieldset class="packages"><legend>Escolha seu plano</legend>
+<?php foreach ($offers as $p): ?>
+<label><input type="radio" required name="plano" value="<?=$p['codigo']?>" <?=$plan['id']===$p['id']?'checked':''?>>
+<span><b><?=$p['periodo']?></b><small><?=$p['total']?> <?=$p['ciclo']?></small></span>
+<strong><?=$p['media']?>/mês</strong></label>
+<?php endforeach ?>
+</fieldset>
 <label>Nome do hotel<input required name="hotel" maxlength="150" minlength="2" placeholder="Quintal Feliz" value="<?=saved('hotel')?>"></label>
 <label>Seu endereço<div class="domain"><input name="subdominio" required maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz" value="<?=saved('subdominio')?>"><span>.hotelpetmix.com.br</span></div></label>
 <small id="available" aria-live="polite">Use letras sem acento, números e hífens internos.</small>
@@ -133,7 +148,7 @@ if (isset($_GET['status'])) {
 <b><?=out($order['subdominio'])?>.hotelpetmix.com.br</b>
 <p><?=out($order['responsavel'])?><br><?=out($order['email'])?></p>
 <a href="<?=$url?>?editar=1">Editar dados</a></div>
-<div class="total"><b>Mensalidade</b><strong>R$ <?=$price?></strong></div>
+<div class="total"><b><?=$plan['periodo']?> · <?=$plan['meses']===1?'1 mês':$plan['meses'].' meses'?></b><strong>R$ <?=$price?></strong></div>
 <?php if (asaasAmbienteAtivo($prefs)==='homologacao'): ?><p class="notice"><i class="fa-solid fa-flask"></i> <strong>Homologação</strong> · Sandbox do Asaas. Nenhuma cobrança real será feita.</p><?php endif ?>
 <?php if ($order['forma']==='pix' && $order['pix_copia_cola']): ?>
 <div class="pix" id="waiting" role="status">
@@ -150,7 +165,7 @@ if (isset($_GET['status'])) {
 <div class="painel painel-pix">
 <p>Gere o QR Code e pague pelo app do seu banco. A confirmação é automática e o seu hotel é criado em seguida.</p>
 <form method="post"><?php orderForm() ?><button class="primary" name="acao" value="pix">Gerar Pix de R$ <?=$price?> →</button></form>
-<small>Todo mês enviamos um novo Pix para <?=out($order['email'])?>.</small>
+<small>A renovação por Pix ocorre <?=$plan['meses']===1?'todo mês':$plan['ciclo']?>. E-mail de cobrança · <?=out($order['email'])?>.</small>
 </div>
 <div class="painel painel-cartao">
 <form method="post"><?php orderForm() ?>
@@ -162,7 +177,7 @@ if (isset($_GET['status'])) {
 <div class="pair"><label>CEP da fatura<input name="cep" required autocomplete="postal-code"></label>
 <label>Número do endereço<input name="numero_endereco" required maxlength="10"></label></div>
 <button class="primary" name="acao" value="cartao">Pagar R$ <?=$price?> no cartão →</button>
-<small><i class="fa-solid fa-lock"></i> Cobrança mensal recorrente neste cartão. Os dados seguem direto para o Asaas e não ficam guardados no HotelPetMix.</small>
+<small><i class="fa-solid fa-lock"></i> Cobrança recorrente <?=$plan['ciclo']?> neste cartão. Os dados seguem direto para o Asaas e não ficam guardados no HotelPetMix.</small>
 </form>
 </div>
 </div>
@@ -175,7 +190,7 @@ if (isset($_GET['status'])) {
 <b><?=out($order['subdominio'])?>.hotelpetmix.com.br</b>
 <p><?=out($order['responsavel'])?><br><?=out($order['email'])?></p>
 <a href="<?=$url?>?editar=1">Editar dados</a></div>
-<div class="total"><b>Mensalidade</b><strong>R$ <?=$price?></strong></div>
+<div class="total"><b><?=$plan['periodo']?> · <?=$plan['meses']===1?'1 mês':$plan['meses'].' meses'?></b><strong>R$ <?=$price?></strong></div>
 <p class="notice"><i class="fa-solid fa-circle-info"></i> <strong>Pagamento demo</strong> · Nenhuma cobrança real será feita.</p>
 <?php if ($order['estado']==='recusada'): ?><p role="alert">Pagamento recusado na simulação. Você pode tentar novamente.</p><?php endif ?>
 <form method="post"><?php orderForm() ?>

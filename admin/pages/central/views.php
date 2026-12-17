@@ -29,7 +29,7 @@ $overdue=[];
 foreach ($contracts as $contract) {
     if ($contract['estado']==='cancelada') continue;
     $due=$contract['proximo_vencimento'];
-    if (!$contract['simulado'] && $contract['estado']==='ativa') $recurring+=(int)round($contract['valor_mensal']*100);
+    if (!$contract['simulado'] && $contract['estado']==='ativa') $recurring+=(int)round($contract['valor_mensal']*100/$contract['meses']);
     if ($contract['estado']==='atrasada' || ($due && $due<$today)) $overdue[]=$contract;
     elseif ($due && $due<=date('Y-m-d',strtotime('+'.$prefs['aviso'].' days'))) $pending[]=$contract;
 }
@@ -43,7 +43,7 @@ if ($page==='inicio'): ?>
 <img src="<?=BASE_URL?>/images/hospedes.png" alt=""></div>
 <div class="stats">
 <?php metric('Hotéis ativos',(string)$activeHotels,'hotel','hoteis');
-metric('Mensalidades ativas',reais($recurring/100),'arrows-rotate','assinaturas');
+metric('Receita mensal equivalente',reais($recurring/100),'arrows-rotate','assinaturas');
 metric('Contratos em atraso',(string)count($overdue),'clock','assinaturas');
 metric('Líquido · '.$period,reais(($received-$refunds)/100),'wallet','faturamento'); ?>
 </div>
@@ -77,7 +77,7 @@ $scale=max([1,...array_map('abs',array_values($series))]);
 <?php endforeach ?></section>
 <?php endif ?>
 <?php if (!$hotels): ?>
-<section><h2>Cadastre o primeiro hotel</h2><p>Comece pelos dados do responsável e pelo endereço do estabelecimento. Depois, crie a assinatura e registre a primeira mensalidade.</p>
+<section><h2>Cadastre o primeiro hotel</h2><p>Comece pelos dados do responsável e pelo endereço do estabelecimento. Depois, crie a assinatura e registre a primeira cobrança.</p>
 <button class="primary" data-open="hotel">Cadastrar hotel</button></section>
 <?php endif; endif;
 if (in_array($page,['hoteis','assinaturas','pagamentos'],true) && isset($_GET['hotel'])):
@@ -111,10 +111,10 @@ if ($hotel['estado']==='pendente' && $hotel['assinatura']==='ativa'): ?><small><
 <?php endif ?><?php endif ?></td></tr>
 <?php endforeach; tableEnd();
 elseif ($page==='assinaturas'):
-tableStart('Assinaturas',['Hotel','Plano','Mensalidade','Vencimento ou fim','Situação','Ações'],button('assinatura','+ Nova assinatura'));
+tableStart('Assinaturas',['Hotel','Plano','Valor por ciclo','Vencimento ou fim','Situação','Ações'],button('assinatura','+ Nova assinatura'));
 foreach ($contracts as $c):
 $status=$c['estado']!=='cancelada' && $c['proximo_vencimento'] && $c['proximo_vencimento']<$today?'atrasada':$c['estado']; ?>
-<tr><td><b><?=h($c['nome'])?></b><small>Contrato #<?=$c['id']?></small></td><td><?=h($c['plano'])?><?=$c['simulado']?' · Teste':''?></td><td><?=reais($c['valor_mensal'])?></td>
+<tr><td><b><?=h($c['nome'])?></b><small>Contrato #<?=$c['id']?></small></td><td><?=h($c['plano'])?><?=$c['simulado']?' · Teste':''?></td><td><?=reais($c['valor_mensal'])?><small><?=$c['meses']===1?'Mensal':$c['meses'].' meses · '.reais($c['valor_mensal']/$c['meses']).'/mês'?></small></td>
 <td><?=dataBR($c['estado']==='cancelada'?$c['fim']:$c['proximo_vencimento'])?></td><td><?=badge($status)?><?php if ($status==='atrasada' && $c['proximo_vencimento'] && $c['proximo_vencimento']<date('Y-m-d',strtotime('-'.$prefs['tolerancia'].' days'))): ?><small>Revisar acesso</small><?php endif ?></td><td>
 <?php if ($c['estado']!=='cancelada'):
 echo button('pagamento','Registrar cobrança',['assinatura_id'=>$c['id']]);
@@ -148,7 +148,7 @@ metric('Estornos · '.$period,reais($refunds/100),'arrow-up','faturamento');
 metric('Líquido · '.$period,reais(($received-$refunds)/100),'wallet','faturamento');
 metric('Recorrência atual',reais($recurring/100),'arrows-rotate','assinaturas'); ?>
 </div>
-<small>Simulações não entram nos valores deste relatório. O líquido considera entradas e estornos na data de cada movimento, sem descontar taxas ou despesas. A recorrência soma as mensalidades dos contratos ativos hoje, inclusive os com vencimento em atraso.</small>
+<small>Simulações não entram nos valores deste relatório. O líquido considera entradas e estornos na data de cada movimento, sem descontar taxas ou despesas. A recorrência soma os valores mensais equivalentes dos contratos ativos hoje, inclusive os com vencimento em atraso.</small>
 <?php tableStart('Movimentos · '.$period,['Data','Hotel','Referência','Tipo','Valor'],'<a class="outline" href="'.h(linkTo($page).'&csv=1').'">Exportar mês em CSV</a>');
 foreach ($cash as $r): ?>
 <tr><td><?=dataBR($r['data_mov'])?></td><td><?=h($r['nome'])?></td><td><?=h($r['referencia'])?></td><td><?=badge($r['tipo'])?></td><td><?=reais($r['valor'])?></td></tr>

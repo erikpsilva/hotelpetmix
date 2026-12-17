@@ -69,7 +69,7 @@ function approveSimulation(array $order): void
     global $db;
     $maintenance=checkoutQuery("SELECT valores FROM configuracoes WHERE grupo='manutencao' FOR UPDATE")->fetchColumn();
     ensure(!$maintenance || empty(json_decode($maintenance,true)['pausa']),'Novas contratações estão pausadas.');
-    $plan=checkoutQuery("SELECT mensalidade FROM planos WHERE id=? AND ativo=1 AND pagamento_demo=1 AND codigo='completo' FOR UPDATE",[$order['plano_id']])->fetchColumn();
+    $plan=checkoutQuery("SELECT mensalidade FROM planos WHERE id=? AND ativo=1 AND codigo IN ('completo','semestral','anual') AND EXISTS (SELECT 1 FROM planos p WHERE p.codigo='completo' AND p.pagamento_demo=1) FOR UPDATE",[$order['plano_id']])->fetchColumn();
     ensure($plan!==false && pagamentoDemoLocal(),'Pagamento demo indisponível.');
     ensure($plan===$order['valor'],'O plano mudou. Volte aos dados e revise o preço.');
     ensure(freeSlug($order['subdominio']),'Endereço indisponível. Volte e escolha outro.');
@@ -78,8 +78,8 @@ function approveSimulation(array $order): void
     $hotelId=$db->lastInsertId();
     $ref='simulado-'.$order['id'];
     checkoutQuery("INSERT INTO assinaturas(hotel_id,plano_id,valor_mensal,estado,inicio,proximo_vencimento,referencia_externa)
-        VALUES (?,?,?,'ativa',CURDATE(),DATE_ADD(CURDATE(), INTERVAL 1 MONTH),?)",
-        [$hotelId,$order['plano_id'],$plan,$ref]);
+        VALUES (?,?,?,'ativa',CURDATE(),DATE_ADD(CURDATE(), INTERVAL (SELECT meses FROM planos WHERE id=?) MONTH),?)",
+        [$hotelId,$order['plano_id'],$plan,$order['plano_id'],$ref]);
     $contract=$db->lastInsertId();
     checkoutQuery("INSERT INTO pagamentos(assinatura_id,provedor,referencia,valor,competencia,estado,confirmado_em)
         VALUES (?,'simulado',?,?,CURDATE(),'confirmado',NOW())",[$contract,$ref,$plan]);
@@ -97,7 +97,7 @@ function handleCheckout(string $action): void
     $order=checkoutQuery('SELECT *, expira<=NOW() vencido FROM contratacoes WHERE sessao=? FOR UPDATE',[$sessionKey])->fetch()?:null;
     if ($action==='dados') {
         ensure(!$order || (int)field('pedido')===$order['id'],'Atualize a página para retomar o pedido.');
-        ensure((bool)$plan,'Plano indisponível.');
+        ensure($plan && field('plano')===$plan['codigo'],'Escolha um plano disponível.');
         // Mudou os dados depois de gerar cobrança: cancela a assinatura no Asaas, a menos que já esteja paga.
         if (!($order && $order['asaas_assinatura'] && asaasDescartarTentativa($db,$order,true))) {
             holdAddress($plan,$order);

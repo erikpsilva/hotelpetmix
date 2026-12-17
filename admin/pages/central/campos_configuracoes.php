@@ -18,12 +18,12 @@ function marcar(string $key,string $label,bool $checked): void {
 function planoForm(array $item): void {
     $novo=!isset($item['id']); ?>
     <details class="pref-plan" <?=$novo?'':'open'?>>
-    <summary><?=$novo?'+ Criar plano':h($item['nome'])?> <small><?=$novo?'Para contratos manuais':($item['codigo']==='completo'?'Site e contratos manuais':'Contrato manual').' · '.($item['ativo']?'Ativo':'Inativo')?></small></summary>
+    <summary><?=$novo?'+ Criar plano':h($item['nome'])?> <small><?=$novo?'Para contratos manuais':(in_array($item['codigo'],['completo','semestral','anual'],true)?'Site e contratos manuais':'Contrato manual').' · '.($item['ativo']?'Ativo':'Inativo')?></small></summary>
     <form method="post"><?php fields('plano',(int)($item['id']??0)) ?>
     <div class="pref-grid">
-    <?php if ($novo): ?><label>Código único<input required name="codigo" maxlength="40" placeholder="ex. anual"></label><?php endif ?>
+    <?php if ($novo): ?><label>Código único<input required name="codigo" maxlength="40" placeholder="ex. parceiro"></label><?php endif ?>
     <label>Nome do plano<input name="nome" required maxlength="100" value="<?=h($item['nome']??'')?>"></label>
-    <label>Mensalidade (R$)<input name="mensalidade" required inputmode="decimal" placeholder="29,90" value="<?=$novo?'':number_format((float)$item['mensalidade'],2,',','')?>"></label>
+    <label>Valor por <?=$item['meses']??1?> mês<?=($item['meses']??1)>1?'es':''?> (R$)<input name="mensalidade" required inputmode="decimal" placeholder="29,90" value="<?=$novo?'':number_format((float)$item['mensalidade'],2,',','')?>"></label>
     </div>
     <div class="pref-actions"><?php marcar('ativo','Disponível para contratação',$novo || (bool)$item['ativo']) ?>
     <button class="primary"><?=$novo?'Criar plano':'Salvar plano'?></button></div>

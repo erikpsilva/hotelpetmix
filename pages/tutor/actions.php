@@ -12,7 +12,7 @@ function tutorRedirect(string $notice, array $query=[]): never
 
 function tutorAction(): void
 {
-    global $account,$db,$today,$tutorId,$trip,$selected,$start,$end,$mediaDir;
+    global $account,$db,$today,$tutorId,$trip,$selected,$start,$end,$mediaDir,$cartKey,$localPayment,$conta,$publicUrl;
     ensure(hash_equals($account['csrf'],field('csrf')), 'Sessão expirada. Recarregue a página.');
     $action=field('action');
     if ($action==='sair') {
@@ -60,6 +60,10 @@ function tutorAction(): void
         tutorRedirect($action==='cadastro'?'Sua conta foi criada.':'Você entrou na conta.',$trip);
     }
     ensure((bool)$tutorId,'Entre para continuar.');
+    if ($action==='limpar_carrinho') {
+        unset($account['carrinho'],$account['selecionados'],$account['estadia']);
+        tutorRedirect('Carrinho limpo. Seus pets continuam cadastrados.');
+    }
     $db->beginTransaction();
     if ($action==='pet') {
         $petId=(int)field('id');
@@ -77,17 +81,48 @@ function tutorAction(): void
         $set='nome=?,especie_id=?,sexo=?,raca=?,nascimento=?,racao=?,tutor_fornece_racao=?,alergias=?,doencas=?,cuidados=?,observacoes=?,foto=?';
         if ($petId) rows("UPDATE pets SET $set WHERE id=? AND tutor_id=?",[...$values,$petId,$tutorId]);
         else rows("INSERT INTO pets SET $set,tutor_id=?",[...$values,$tutorId]);
+        if ($trip && !$petId && $selected===$speciesId) {
+            $account['selecionados'][$cartKey][]=(int)$db->lastInsertId();
+        }
         $message='Ficha salva. '.($trip?'Escolha os pets da reserva.':'');
-    } elseif ($action==='reservar') {
-        $id=reserveStay($tutorId,(array)($_POST['pets']??[]),$selected,$start,$end,(int)field('preco'),field('observacoes'));
-        $message="Solicitação #$id enviada. As vagas estão separadas enquanto o hotel confirma.";
+    } elseif ($action==='revisar') {
+        $ids=array_values(array_unique(array_map('intval',(array)($_POST['pets']??[]))));
+        $quote=quoteStay($selected,$start,$end);
+        ensure($ids && count($ids)<=$quote['free'],'Selecione pelo menos um pet e respeite as vagas disponíveis.');
+        $owned=array_column(rows('SELECT id FROM pets WHERE tutor_id=? AND especie_id=?',[$tutorId,$selected]),'id');
+        ensure(!array_diff($ids,$owned),'Confira os pets selecionados.');
+        ensure((int)field('preco_cartao')===$quote['prices']['cartao'] && (int)field('preco')===$quote['cents'],'O valor mudou. Confira o total atualizado.');
+        $account['selecionados']=[$cartKey=>$ids];
+        $account['carrinho']=['key'=>$cartKey,'ids'=>$ids,'prices'=>$quote['prices'],
+            'notes'=>mb_substr(field('observacoes'),0,2000),'token'=>bin2hex(random_bytes(24))];
+        $db->commit();
+        tutorRedirect('', $trip+['pagamento'=>1]);
+    } elseif ($action==='finalizar') {
+        $cart=$account['carrinho']??null;
+        ensure($cart && $cart['key']===$cartKey && hash_equals($cart['token'],field('token')),'Carrinho expirado. Revise a reserva novamente.');
+        $method=field('metodo');
+        ensure(in_array($method,['pix','cartao'],true) && isset($cart['prices'][$method]),'Confira a forma de pagamento.');
+        $unit=$cart['prices'][$method];
+        $id=reserveStay($tutorId,$cart['ids'],$selected,$start,$end,$unit,$cart['notes'],$method);
+        $total=$unit*count($cart['ids']);
+        if ($conta['modo']!=='offline') {
+            $nome=rows('SELECT nome FROM tutores WHERE id=?',[$tutorId])[0]['nome'];
+            $ref=cobrarHotel('reserva',"Hospedagem #$id · $start a $end",$total,$method,$id,$nome);
+        }
+        if ($localPayment) rows('UPDATE reservas SET pagamento_demo_centavos=? WHERE id=?',[$total,$id]);
+        $message="Reserva #$id enviada. ".($localPayment?'Pagamento simulado de '.brl($total/100).'. Nenhuma cobrança real. ':'Pagamento direto com o hotel. ').'Aguarde a confirmação do hotel.';
         $trip=[];
     } elseif ($action==='cancelar') {
         $r=rows('SELECT estado FROM reservas WHERE id=? AND tutor_id=? FOR UPDATE',[field('id'),$tutorId])[0]??null;
         ensure(($r['estado']??null)==='solicitada','A reserva já foi processada. Entre em contato com o hotel.');
+        cancelarCobranca((int)field('id'));
         rows("UPDATE reservas SET estado='cancelada' WHERE id=? AND tutor_id=?",[field('id'),$tutorId]);
         $message='Solicitação cancelada.';
     } else throw new DomainException('Ação inválida.');
     $db->commit();
+    if ($action==='finalizar') unset($account['carrinho'],$account['selecionados'],$account['estadia']);
+    if (isset($ref) && !$localPayment) {
+        header('Location: '.$publicUrl.'?pagar='.$ref,true,303);exit;
+    }
     tutorRedirect($message,$trip);
 }

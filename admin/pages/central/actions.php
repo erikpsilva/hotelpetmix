@@ -42,8 +42,9 @@ function authenticateCentral(bool $setup): void
         ensure($password===field('confirmar'),'Confira as senhas.');
         ensure(criarPrimeiroAdmin($db,requiredField('nome'),$email,requiredField('cpf'),$password),'Já existe um administrador.');
     }
-    $user=firstRow("SELECT id,nome_completo,email,cpf,senha,nivel_acesso FROM admin_usuarios WHERE email=? AND nivel_acesso='admin'",[$email]);
+    $user=firstRow("SELECT id,nome_completo,email,cpf,senha,nivel_acesso FROM admin_usuarios WHERE email=? AND nivel_acesso='admin' AND ativo=1 AND excluido_em IS NULL",[$email]);
     ensure($user && password_verify($password,$user['senha']),'E-mail ou senha inválidos.');
+    queryCentral('UPDATE admin_usuarios SET ultimo_acesso=NOW() WHERE id=?',[$user['id']]);
     unset($user['senha']);
     session_regenerate_id(true);
     $_SESSION['central_atividade']=time();
@@ -63,6 +64,14 @@ function saveCentral(string $action): string
     global $db,$today;
     $id=(int)field('id');
     switch ($action) {
+        case 'administrador':
+            return criarAdministrador();
+        case 'admin_situacao':
+            return alterarSituacaoAdministrador($id,field('ativo')==='1');
+        case 'admin_excluir':
+            return excluirAdministrador($id);
+        case 'meus_dados':
+            return salvarMeusDados();
         case 'configuracoes':
             return salvarPreferencias(requiredField('grupo'));
         case 'plano':
@@ -166,7 +175,7 @@ function saveCentral(string $action): string
                 ensure($paid<=$today && (!$contract['inicio'] || $paid>=$contract['inicio']),'Confira a data de recebimento.');
                 ensure($contract['estado']!=='cancelada' && $payment['competencia']===$contract['proximo_vencimento'],'Cobrança desatualizada.');
                 queryCentral("UPDATE pagamentos SET estado='confirmado',confirmado_em=? WHERE id=?",[$paid.' '.date('H:i:s'),$id]);
-                queryCentral("UPDATE assinaturas SET estado='ativa',inicio=COALESCE(inicio,?),proximo_vencimento=DATE_ADD(proximo_vencimento,INTERVAL 1 MONTH) WHERE id=?",[$paid,$contract['id']]);
+                queryCentral("UPDATE assinaturas SET estado='ativa',inicio=COALESCE(inicio,?),proximo_vencimento=DATE_ADD(proximo_vencimento,INTERVAL (SELECT meses FROM planos WHERE planos.id=assinaturas.plano_id) MONTH) WHERE id=?",[$paid,$contract['id']]);
             } elseif ($next==='estornado') {
                 queryCentral("UPDATE pagamentos SET estado='estornado',estornado_em=NOW() WHERE id=?",[$id]);
                 $latest=firstRow("SELECT id FROM pagamentos WHERE assinatura_id=? AND estado='confirmado' AND competencia>? LIMIT 1",[$contract['id'],$payment['competencia']]);

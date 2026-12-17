@@ -1,0 +1,8 @@
+.sales #plano .plans-intro{color:#def1ee;max-width:750px}
+.sales .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:20px;margin-top:34px}
+.sales .plan-grid .offer{display:flex;flex-direction:column;align-items:center;gap:13px;padding:30px 18px;border:3px solid transparent}
+.sales .plan-grid .best{border-color:#ff8d43;background:#fff9ef}
+.sales .plan-grid h3,.sales .plan-grid .price,.sales .plan-grid small{margin:0}
+.sales .plan-grid .price strong{font-size:clamp(30px,3vw,38px)}
+.sales .plan-grid .offer span{background:#e1f6ec;color:#075648;font-weight:700;border-radius:20px;padding:6px 13px;font-size:14px}
+.sales .plan-grid a.btn{margin-top:auto;width:100%;justify-content:center}

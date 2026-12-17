@@ -48,7 +48,14 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
     exit;
 }
+$wallet=$write?saldoHotel():['mov'=>[]];
+$_SESSION['saque_hotel']??=bin2hex(random_bytes(24));
 $data=[
+    'tarifas'=>$write?tarifasHotel():[], 'prazoCartao'=>$write?prazoHotel():32,
+    'promocoes'=>rows('SELECT * FROM promocoes ORDER BY especie_id,noites'),
+    'banners'=>rows('SELECT * FROM banners ORDER BY ordem,id'),
+    'publicUrl'=>$publicUrl,'wallet'=>$wallet,'modo'=>$conta['modo'],
+    'saques'=>$write && !empty($conta['saques']),'operacao'=>$_SESSION['saque_hotel'],
     'site'=>$site,'today'=>$today,'write'=>$write,'token'=>$token,'week'=>$week,
     'especies'=>$species,'horarios'=>$hours,'servicos'=>$services,'fotos'=>$photos,
     'tutores'=>rows('SELECT id,nome,cpf,email,telefone,nascimento,senha_hash IS NOT NULL AS tem_conta FROM tutores ORDER BY nome'),
@@ -81,5 +88,6 @@ $data=[
 <dialog><form enctype="multipart/form-data"><div id="formBody"></div><p role="alert"></p><div class="actions"><button type="button" id="close">Voltar</button><button class="primary" id="save">Salvar</button></div></form></dialog>
 <script id="state" type="application/json"><?=json_encode($data, JSON_HEX_TAG|JSON_THROW_ON_ERROR)?></script>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
+<script src="<?=ADMIN_BASE_URL?>/pages/hotel/loja.js"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/panel.js"></script>
 </body></html>
