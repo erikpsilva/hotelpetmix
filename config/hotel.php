@@ -8,7 +8,7 @@ if ($panel && !$demo) {
     require ROOT . '/admin/includes/auth_check.php';
 }
 $db = $demo ? new PDO('mysql:host=127.0.0.1;port=3306;dbname=hpmdemo;charset=utf8mb4', 'hpmdemo',
-    file_get_contents(dirname(ROOT, 2) . '/hotelpetmix-runtime/secrets/demo-password'),
+    file_get_contents(hpmRuntimeDir().'/secrets/demo-password'),
     [PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]) : getDbConnection();
 
 function rows(string $sql, array $args=[]): array {
@@ -45,7 +45,7 @@ if (!$panel && !$site['publicado']) {
     }
     $preview=true;
 }
-$mediaDir=dirname(ROOT,2).'/hotelpetmix-runtime/media/'.$db->query('SELECT DATABASE()')->fetchColumn();
+$mediaDir=hpmRuntimeDir().'/media/'.$db->query('SELECT DATABASE()')->fetchColumn();
 if (!$panel) {
     if (session_status() !== PHP_SESSION_ACTIVE) session_start();
     $account = &$_SESSION['tutores'][$hotelKey];

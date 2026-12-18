@@ -38,17 +38,21 @@ function repassarTarifa(array $m): void {
 
 $central=getDbConnection();
 $demo=false;
-$dir=dirname(ROOT,2).'/hotelpetmix-runtime/secrets';
+$dir=hpmRuntimeDir().'/secrets';
 $failed=0;
 foreach($central->query("SELECT chave_banco FROM hoteis WHERE estado='ativo'")->fetchAll(PDO::FETCH_COLUMN) as $key) {
     if(!preg_match('/^[a-f0-9]{32}$/D',$key)) continue;
-    $hotelKey='hpm'.$key;
+    try {
+        $hotelKey=hpmDbConfig('hotel',$key)['name'];
+    } catch (RuntimeException $e) {
+        $failed++;
+        continue;
+    }
     if (!is_file("$dir/recebimentos/$hotelKey.json")) continue;
     try {
         $conta=contaHotel();
         ensure(isset($conta['key']),'Configuração inválida.');
-        $db=new PDO("mysql:host=127.0.0.1;port=3306;dbname=$hotelKey;charset=utf8mb4",substr($hotelKey,0,32),file_get_contents("$dir/$key"),
-            [PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
+        $db=hpmConnect('hotel',$key);
         $ids=rows("SELECT id FROM carteira WHERE ambiente=? AND externo IS NOT NULL AND estado NOT IN ('cancelado','estornado') ORDER BY id",[$conta['modo']]);
         foreach($ids as $item) {
             try {

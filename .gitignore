@@ -54,3 +54,5 @@ secrets/
 asaas.json
 *.cnf
 .env
+
+hotelpetmix-db.json

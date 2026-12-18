@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/db_environment.php';
+
 function pagamentoDemoLocal(): bool
 {
-    if (defined('LOCAL_HOTEL') || !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) return false;
+    if (!hpmLocal() || defined('LOCAL_HOTEL') || !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) return false;
     $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
     return (PHP_SAPI === 'cli-server' && $host === '127.0.0.1:8764')
         || (PHP_SAPI === 'apache2handler' && $host === 'localhost'
@@ -28,32 +30,8 @@ function hotelSubdomain(): ?string
 
 function getDbConnection(bool $centralOnly=false): PDO
 {
-    $password = getenv('HOTELPETMIX_DB_PASSWORD');
-    $localSecret = dirname(__DIR__, 3) . '/hotelpetmix-runtime/secrets/app-password';
-    if ($password === false && is_readable($localSecret)) {
-        $password = trim((string) file_get_contents($localSecret));
-    }
-
     try {
-        if (!$password) {
-            throw new RuntimeException('Configuração do banco ausente.');
-        }
-
-        $host = getenv('HOTELPETMIX_DB_HOST') ?: '127.0.0.1';
-        $port = getenv('HOTELPETMIX_DB_PORT') ?: '3306';
-
-        $options = [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-            PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
-        ];
-        $central = new PDO(
-            "mysql:host={$host};port={$port};dbname=hotelpetmix;charset=utf8mb4",
-            getenv('HOTELPETMIX_DB_USER') ?: 'hotelpetmix',
-            $password,
-            $options
-        );
+        $central = hpmConnect('central');
         if ($centralOnly) return $central;
         $slug = hotelSubdomain();
         if ($slug === null) {
@@ -66,17 +44,7 @@ function getDbConnection(bool $centralOnly=false): PDO
             http_response_code(404);
             exit;
         }
-        $name = 'hpm' . $key;
-        $secret = dirname($localSecret) . '/' . $key;
-        if (!is_readable($secret)) {
-            throw new RuntimeException('Credencial ausente.');
-        }
-        return new PDO(
-            "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
-            substr($name, 0, 32),
-            file_get_contents($secret),
-            $options
-        );
+        return hpmConnect('hotel', $key);
     } catch (RuntimeException $exception) {
         if (PHP_SAPI === 'cli') {
             throw $exception;

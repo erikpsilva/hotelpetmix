@@ -8,6 +8,7 @@ if (PHP_VERSION_ID < 80300) {
 define('ROOT', __DIR__);
 
 require_once ROOT . '/config/database.php';
+if (!hpmLocal()) ini_set('display_errors', '0');
 $subdomain = hotelSubdomain();
 if (defined('LOCAL_HOTEL')) {
     define('BASE_URL', 'http://127.0.0.1:8764/h/'.LOCAL_HOTEL);
@@ -29,7 +30,7 @@ $route = explode("/", $_GET['url'] ?? 'inicio');
 // Filtra caracteres perigosos da rota principal
 $mainRoute = preg_replace('/[^a-zA-Z0-9_-]/', '', $route[0]);
 
-$demo = PHP_SAPI === 'cli-server' && $_SERVER['REMOTE_ADDR'] === '127.0.0.1'
+$demo = hpmLocal() && PHP_SAPI === 'cli-server' && $_SERVER['REMOTE_ADDR'] === '127.0.0.1'
     && $_SERVER['HTTP_HOST'] === '127.0.0.1:8764'
     && in_array($_SERVER['REQUEST_URI'] ? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '', ['/demo','/demo/tutor','/admin/demo'], true);
 $tutorPage = ($demo && ($route[1] ?? '') === 'tutor') || ($subdomain !== null && $mainRoute === 'tutor');

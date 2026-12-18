@@ -4,9 +4,13 @@
   "version": "1.0.0",
   "description": "HotelPetMix",
   "scripts": {
-    "dev": "gulp"
+    "dev": "gulp",
+    "deploy:preview": "node deploy/kinghost.mjs --preview",
+    "deploy:check": "pwsh -NoProfile -File deploy/kinghost.ps1",
+    "deploy": "pwsh -NoProfile -File deploy/kinghost.ps1 -Publicar"
   },
   "devDependencies": {
+    "basic-ftp": "^6.2.6",
     "browser-sync": "^3.0.3",
     "gulp": "^5.0.0",
     "gulp-clean-css": "^4.3.0",

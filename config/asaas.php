@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/db_environment.php';
 
 // Cliente mínimo da API v3 do Asaas para a assinatura da plataforma (MultiMix Store → hotel).
 // Dois ambientes com chaves próprias: homologação (sandbox, padrão) e produção. O ativo é escolhido na central.
@@ -15,7 +16,7 @@ const ASAAS_AMBIENTES = [
 
 function asaasArquivoSegredos(): string
 {
-    return dirname(__DIR__, 3) . '/hotelpetmix-runtime/secrets/asaas.json';
+    return hpmRuntimeDir().'/secrets/asaas.json';
 }
 
 // Situação das credenciais por ambiente, sem expor a chave: ['homologacao'=>['key'=>..., 'webhook_token'=>..., 'erro'=>...], ...]

@@ -334,3 +334,23 @@ O mesmo comando instala e atualiza. A etapa 006 inclui o checkout do tutor, a 00
 - Na home, conferir #plano e os três botões de contratação. R$ 163,90 por semestre equivalem a R$ 27,32/mês e R$ 299,90 por ano a R$ 24,99/mês. O checkout cobra o total por ciclo.
 - No Financeiro, créditos e débitos manuais exigem tipo e valor positivo. A linha inteira segue a cor do movimento. O saldo da Carteira é separado do resultado mensal.
 - Em uma instalação demo nova, os quatro movimentos fictícios iniciais deixam R$ 518,00 disponíveis. Atualizações preservam o extrato existente. A migração não envia cobranças, solicita antecipações nem agenda repasses.
+## Conexão por ambiente (KingHost)
+
+O XAMPP no Windows com app-password permanece local. A KingHost (Linux) usa produção por padrão. Para selecionar explicitamente, configure HOTELPETMIX_ENV como local ou production no servidor, inclusive no CLI. O Host HTTP seleciona o hotel, nunca o ambiente.
+
+Em produção, copie database/hotelpetmix-db.example.json para hotelpetmix-db.json um nível acima da raiz pública do projeto (irmão de www). Restrinja a leitura ao usuário do PHP. O caminho pode ser substituído por HOTELPETMIX_DB_FILE. Preencha senha_compartilhada ou defina HOTELPETMIX_SHARED_DB_PASSWORD para a central e o modelo. Para senhas distintas, use os campos central e modelo, que têm prioridade. A senha compartilhada nunca se aplica aos hotéis. Alternativamente, use HOTELPETMIX_DB_PASSWORD e HOTELPETMIX_MODEL_PASSWORD. O host alternativo da KingHost é mysql74-farm2.uni5.net, porta 3306. Para substituí-los use HOTELPETMIX_DB_HOST e HOTELPETMIX_DB_PORT.
+
+A central usa hotelpetmix. O modelo hotelpetmix01 é reservado. Para cada hotel ativo, associe em hoteis a chave_banco de 32 hexadecimais ao objeto {"banco":"hotelpetmix02","senha":"..."} com a base exclusiva provisionada e usuário de mesmo nome. Não reutilize o modelo nem uma base de outro hotel. A criação automática na KingHost ainda depende de integração com a revenda. Os scripts migrate.php, ativar_pedidos.php e provisionar.php são do XAMPP.
+
+Execute php database/verificar_conexao.php no servidor para verificar as estruturas sem gravar. No XAMPP verifica a central, na KingHost verifica central e modelo. Não publique o arquivo de senhas.
+
+## Publicação FTPS na KingHost
+
+Na raiz do projeto no Windows, use Node 24, PHP 8.3+ e npm ci. O destino configurado é web2f01.uni5.net, usuário hotelpetmix, pasta /www. O PowerShell 7 lê HOTELPETMIX_FTP_PASSWORD ou o arquivo kinghost-ftp.dpapi em hotelpetmix-runtime/secrets, fora do Git e protegido pela conta do Windows. Sem credencial, solicita a senha sem eco.
+
+- npm run deploy:preview valida os PHP e lista a seleção local sem conectar.
+- npm run deploy:check compara por tamanho e SHA-256 no servidor sem escrever.
+- npm run deploy publica as diferenças com verificação de integridade antes de renomear cada arquivo. Não remove arquivos que existem apenas no servidor.
+- Para um envio seletivo no PowerShell, use .\deploy\kinghost.ps1 -Publicar -Arquivos 'index.php','pages/inicio/home.js'.
+
+Adicione novos arquivos públicos ao índice do Git antes da prévia. O deploy inclui a configuração de ambiente, mas exclui senhas, dumps, banco, documentação e ferramentas locais. Instale o JSON privado do banco fora de /www antes da primeira publicação. Confira a prévia remota e mantenha um backup antes de substituir versões existentes. A atualização é por arquivo e não tem reversão automática do conjunto.

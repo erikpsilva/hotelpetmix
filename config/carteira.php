@@ -7,9 +7,9 @@ require_once __DIR__.'/tarifas.php';
 // Uma credencial por estabelecimento. Nunca usar o token das assinaturas.
 function contaHotel(): array {
     global $hotelKey,$demo;
-    $local=PHP_SAPI==='cli-server' && ($_SERVER['REMOTE_ADDR']??'')==='127.0.0.1'
+    $local=hpmLocal() && PHP_SAPI==='cli-server' && ($_SERVER['REMOTE_ADDR']??'')==='127.0.0.1'
         && ($_SERVER['HTTP_HOST']??'')==='127.0.0.1:8764';
-    $file=dirname(ROOT,2)."/hotelpetmix-runtime/secrets/recebimentos/$hotelKey.json";
+    $file=hpmRuntimeDir()."/secrets/recebimentos/$hotelKey.json";
     if (!$demo && is_file($file)) {
         $cfg=json_decode(file_get_contents($file),true);
         $mode=$cfg['ambiente']??'';

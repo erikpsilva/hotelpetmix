@@ -24,7 +24,7 @@ $url=ADMIN_BASE_URL.'/central';
 // Inativo ou excluído perde o acesso já na próxima página.
 $admin=firstRow("SELECT id,nome_completo FROM admin_usuarios WHERE id=? AND nivel_acesso='admin' AND ativo=1 AND excluido_em IS NULL",[$_SESSION['usuario']['id']??0]);
 if ($admin) $_SESSION['central_atividade']=time();
-$setup=!$admin && PHP_SAPI==='cli-server' && $_SERVER['REMOTE_ADDR']==='127.0.0.1'
+$setup=hpmLocal() && !$admin && PHP_SAPI==='cli-server' && $_SERVER['REMOTE_ADDR']==='127.0.0.1'
     && $_SERVER['HTTP_HOST']==='127.0.0.1:8764' && !firstRow("SELECT id FROM admin_usuarios WHERE nivel_acesso='admin' LIMIT 1");
 $pages=['inicio'=>['Visão geral','house'],'hoteis'=>['Hotéis','hotel'],'assinaturas'=>['Assinaturas','file-contract'],
     'pagamentos'=>['Pagamentos','credit-card'],'faturamento'=>['Faturamento','chart-column'],'historico'=>['Histórico','clock-rotate-left'],
