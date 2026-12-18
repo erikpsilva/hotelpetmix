@@ -1,4 +1,5 @@
 DirectoryIndex index.php
+AddType application/manifest+json .webmanifest
 Options -Indexes
 RewriteEngine On
 RewriteRule ^phpinfo(-[a-z0-9]+)?\.php$ - [F,L,NC]

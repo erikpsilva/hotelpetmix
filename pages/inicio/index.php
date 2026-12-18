@@ -24,6 +24,13 @@ $features = [
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#053f40">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="HotelPetMix">
+    <link rel="manifest" href="./app.webmanifest">
+    <link rel="apple-touch-icon" href="./images/app-180.png">
+    <link rel="stylesheet" href="./pages/inicio/instalar.css">
+    <script defer src="./pages/inicio/instalar.js"></script>
     <title>HotelPetMix | Sistema de gestão para hotéis de pets</title>
     <meta name="description" content="Organize reservas, tutores e pets e tenha um site personalizado para seu hotel <?=$offer?'por '.$price.' por mês':'com o HotelPetMix'?>.">
     <link rel="stylesheet" href="./assets/fontawesome/css/all.min.css">
@@ -33,6 +40,15 @@ $features = [
 </head>
 <body class="sales" id="topo">
 <header>
+    <button type="button" id="instalar" aria-haspopup="dialog" hidden>
+        <i class="fa-solid fa-download" aria-hidden="true"></i> Instalar aplicativo
+    </button>
+    <dialog id="ajuda-instalar" aria-labelledby="titulo-instalar">
+        <img src="./images/app-180.png" alt="" width="68" height="68">
+        <h2 id="titulo-instalar">Instalar HotelPetMix</h2>
+        <p id="passos-instalar"></p>
+        <form method="dialog"><button class="btn">Entendi</button></form>
+    </dialog>
     <div class="wrap bar">
         <a href="#topo"><img class="brand" src="./images/logo.png" alt="HotelPetMix"></a>
         <nav id="links" aria-label="Principal">

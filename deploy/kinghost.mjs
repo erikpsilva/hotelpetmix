@@ -11,7 +11,7 @@ const args = process.argv.slice(2)
 const mode = args.shift() || '--check'
 if (!['--preview','--check','--publish'].includes(mode)) throw Error('Modo inválido')
 const paths = execFileSync('git',['ls-files','-z','--cached'],{cwd:root,encoding:'utf8'})
-  .split('\0').concat('config/db_environment.php').filter(p => ['index.php','.htaccess'].includes(p) ||
+  .split('\0').concat('config/db_environment.php').filter(p => ['index.php','.htaccess','app.webmanifest','app-sw.js'].includes(p) ||
     /^(admin|assets|config|images|includes|pages|scripts|styles)\/[\w./-]+\.(php|js|css|svg|png|webp|jpg|ico|woff2?|ttf|eot)$/.test(p)
     && !/(^|\/)\.|(secret|password|\.local\.|\.backup\.)/i.test(p))
 if (args.some(p => !paths.includes(p))) throw Error('Arquivo fora da lista permitida.')

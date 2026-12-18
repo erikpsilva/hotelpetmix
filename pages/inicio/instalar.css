@@ -1,0 +1,31 @@
+.sales #instalar { display: none; }
+@media (max-width: 900px) and (display-mode: browser), (pointer: coarse) and (display-mode: browser) {
+    .sales #instalar:not([hidden]) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 46px;
+        padding: 10px 16px;
+        background: #053f40;
+        color: white;
+        font-size: 15px;
+        font-weight: 700;
+    }
+    #instalar i { color: #ffb45e; }
+}
+.sales #ajuda-instalar {
+    margin: auto;
+    padding: 26px;
+    width: min(90vw, 390px);
+    border: 0;
+    border-radius: 22px;
+    color: #053f40;
+    background: #fffcf6;
+    text-align: center;
+}
+#ajuda-instalar::backdrop { background: rgb(0 35 36 / 62%); }
+.sales #ajuda-instalar h2 { font-size: 24px; margin: 10px 0; }
+.sales #ajuda-instalar p { font-size: 16px; line-height: 1.55; margin-bottom: 22px; }
+.sales #ajuda-instalar .btn { width: 100%; margin: 0; justify-content: center; color: white; }

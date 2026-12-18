@@ -354,3 +354,6 @@ Na raiz do projeto no Windows, use Node 24, PHP 8.3+ e npm ci. O destino configu
 - Para um envio seletivo no PowerShell, use .\deploy\kinghost.ps1 -Publicar -Arquivos 'index.php','pages/inicio/home.js'.
 
 Adicione novos arquivos públicos ao índice do Git antes da prévia. O deploy inclui a configuração de ambiente, mas exclui senhas, dumps, banco, documentação e ferramentas locais. Instale o JSON privado do banco fora de /www antes da primeira publicação. Confira a prévia remota e mantenha um backup antes de substituir versões existentes. A atualização é por arquivo e não tem reversão automática do conjunto.
+
+## Instalação mobile
+A home comercial oferece Instalar aplicativo no topo em telas pequenas ou com ponteiro de toque. O manifesto app.webmanifest abre a raiz em fullscreen quando suportado. Há orientação manual para iOS e outros navegadores sem solicitação nativa. O app-sw.js só oferece uma mensagem offline na raiz, sem cache de dados ou de sessões. Os ícones e os arquivos da raiz estão incluídos no deploy FTPS.
