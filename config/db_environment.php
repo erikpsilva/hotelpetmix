@@ -55,7 +55,8 @@ function hpmDbConfig(string $role, ?string $key = null): array
             $user = substr($name, 0, 32);
             $password = is_readable("$dir/$key") ? file_get_contents("$dir/$key") : null;
         } else {
-            $hotels = $config['hoteis'] ?? [];
+            require_once __DIR__.'/hospedagem.php';
+            $hotels = ($config['hoteis'] ?? []) + basesReservadas();
             $name = $hotels[$key]['banco'] ?? '';
             if (!preg_match('/^hotelpetmix[0-9]{2,}$/D', $name) || (int)substr($name, strlen('hotelpetmix')) < 2
                 || count(array_keys(array_column($hotels, 'banco'), $name, true)) !== 1) {

@@ -6,6 +6,7 @@ if (!defined('ROOT') || $subdomain!==null || $_SERVER['HTTP_HOST']==='admin.hote
     exit;
 }
 require_once ROOT.'/config/forms.php';
+require_once ROOT.'/config/hospedagem.php';
 require __DIR__.'/checkout.php';
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
@@ -46,7 +47,14 @@ function saved(string $name):string {
 }
 if (isset($_GET['verificar']) && ($simulation || $online)) {
     header('Content-Type: application/json');
-    echo json_encode(['livre'=>freeSlug((string)$_GET['verificar'])]);
+    $slug=strtolower((string)$_GET['verificar']);
+    try {
+        $livre=freeSlug($slug) && (hpmLocal() || kingDisponivel($slug,asaasAmbienteAtivo($prefs)));
+        echo json_encode(['livre'=>$livre]);
+    } catch (Throwable $e) {
+        http_response_code(503);
+        echo json_encode(['livre'=>false]);
+    }
     exit;
 }
 $error='';
@@ -66,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 }
 $order=checkoutQuery('SELECT id,plano_id,estado,hotel,responsavel,cpf,email,telefone,subdominio,valor,hotel_id,expira,forma,asaas_ambiente,pix_copia_cola,pix_qr FROM contratacoes
     WHERE sessao=? AND (hotel_id IS NOT NULL OR expira>NOW())',[$sessionKey])->fetch()?:null;
+if ($order && $order['estado']==='paga' && $online && ativarHospedagem($db,(int)$order['id'])) $order['estado']='pronta';
 $step=!$order?1:($order['hotel_id']?3:((isset($_GET['editar'])||field('acao')==='dados')?1:2));
 if ($order && ($step!==1 || $requested==='')) {
     $plan=array_column($catalog,null,'id')[$order['plano_id']]??false;
@@ -211,19 +220,19 @@ if (isset($_GET['status'])) {
 <button class="primary" name="acao" value="aprovar">Contratar · Simular R$ <?=$price?> →</button>
 <div class="total"><button name="acao" value="recusar">Simular recusa</button><button name="acao" value="cancelar">Cancelar pedido</button></div>
 </form>
-<?php elseif ($sandbox && $order['asaas_ambiente']==='homologacao' && $order['hotel_id']): ?>
+<?php elseif ($sandbox && !pedidoAutomatico((int)$order['id']) && $order['estado']!=='pronta' && $order['asaas_ambiente']==='homologacao' && $order['hotel_id']): ?>
 <h1>Pagamento de teste confirmado</h1><p>O Asaas confirmou o pagamento no sandbox. Nenhum hotel de produção será liberado.</p>
 <form method="post"><?php orderForm() ?><button class="primary" name="acao" value="novo">Novo teste</button></form>
 <?php elseif ($pending): ?>
 <h1>Estamos preparando seu hotel</h1>
-<p><?=$order['forma']?'Pagamento aprovado.':'Pagamento simulado aprovado.'?> Estamos criando seu banco de dados, o site e o acesso ao painel.</p>
+<p><?=$order['forma']?'Pagamento aprovado.':'Pagamento simulado aprovado.'?> Estamos preparando o banco, o site e o certificado HTTPS. Você pode fechar esta página. Não é necessário pagar novamente.</p>
 <div class="info" id="waiting" role="status"><i class="fa-solid fa-paw"></i> Ativação em andamento…</div>
 <a href="<?=$url?>">Atualizar andamento</a>
 <?php elseif ($order['estado']==='falha'): ?>
 <h1>Ativação pendente</h1><p>Seu pagamento<?=$order['forma']?'':' simulado'?> já foi registrado. Retome a criação do painel sem repetir o pagamento.</p>
 <form method="post"><?php orderForm() ?><button class="primary" name="acao" value="retomar">Retomar ativação</button></form>
 <?php else: $address=$local?'http://127.0.0.1:8764/h/'.$order['subdominio']:'https://'.$order['subdominio'].'.hotelpetmix.com.br'; ?>
-<h1>Seu hotel está pronto!</h1>
+<h1><?=$sandbox?'Seu hotel de teste está pronto!':'Seu hotel está pronto!'?></h1>
 <p><?=$order['forma']?'Pagamento confirmado.':'O pagamento foi simulado.'?> Use o e-mail e a senha do cadastro para entrar.</p>
 <div class="info"><h3><?=out($order['hotel'])?></h3>
 <b><?=out($order['email'])?></b><p>Endereço escolhido<br><?=out($order['subdominio'])?>.hotelpetmix.com.br</p>

@@ -41,6 +41,12 @@ if ($page==='inicio'): ?>
 <h1>Olá, <?=h(explode(' ',$admin['nome_completo'])[0])?>!</h1>
 <p><?=count($hotels)?> hotéis cadastrados · <?=count($ready)?> aguardando implantação</p></div>
 <img src="<?=BASE_URL?>/images/hospedes.png" alt=""></div>
+<?php if ($activationQueue): ?>
+<section><h2>Ativações pendentes</h2>
+<p>Confira o banco, o DNS e o certificado de cada endereço em <a href="https://painel.kinghost.com.br/subdominios.php?id_dominio=1009122" target="_blank" rel="noopener noreferrer">Subdomínios da KingHost</a>. Aguarde a propagação do DNS. O certificado curinga cobre os novos hotéis. Atualize esta página para verificar a ativação.</p>
+<?php foreach ($activationQueue as $slug): ?><p><?=h($slug)?>.hotelpetmix.com.br</p><?php endforeach ?>
+</section>
+<?php endif ?>
 <div class="stats">
 <?php metric('Hotéis ativos',(string)$activeHotels,'hotel','hoteis');
 metric('Receita mensal equivalente',reais($recurring/100),'arrows-rotate','assinaturas');

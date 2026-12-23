@@ -40,9 +40,37 @@ function getDbConnection(bool $centralOnly=false): PDO
         $lookup = $central->prepare("SELECT chave_banco FROM hoteis WHERE subdominio=? AND estado='ativo'");
         $lookup->execute([$slug]);
         $key = $lookup->fetchColumn();
+        if (!$key && !hpmLocal()) {
+            require_once __DIR__.'/hospedagem.php';
+            $pending=$central->prepare("SELECT id FROM contratacoes WHERE subdominio=? AND estado='paga'");
+            $pending->execute([$slug]);
+            $id=(int)$pending->fetchColumn();
+            if ($id && pedidoAutomatico($id) && ativarHospedagem($central,$id)) {
+                $lookup->execute([$slug]);
+                $key=$lookup->fetchColumn();
+            }
+        }
         if (!$key || !preg_match('/^[a-f0-9]{32}$/D', $key)) {
             http_response_code(404);
             exit;
+        }
+        if (!hpmLocal()) {
+            require_once __DIR__.'/hospedagem.php';
+            $slot=basesReservadas()[$key]??null;
+            $prefs=preferenciasPlataforma($central);
+            $access=$central->prepare("SELECT a.estado, DATEDIFF(CURDATE(),a.proximo_vencimento) AS dias
+                FROM assinaturas a JOIN hoteis h ON h.id=a.hotel_id WHERE h.chave_banco=? ORDER BY a.id DESC LIMIT 1");
+            $access->execute([$key]);
+            $billing=$access->fetch();
+            if ($billing && ($billing['estado']==='cancelada' ||
+                ($billing['estado']==='atrasada' && $billing['dias']>=(int)$prefs['tolerancia']))) {
+                http_response_code(403);
+                exit('Acesso suspenso. Entre em contato com o HotelPetMix para regularizar a assinatura.');
+            }
+            if ($slot && ($slot['slug']!==$slug || $slot['ambiente']!==$prefs['ambiente'])) {
+                http_response_code(404);
+                exit;
+            }
         }
         return hpmConnect('hotel', $key);
     } catch (RuntimeException $exception) {

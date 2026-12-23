@@ -149,6 +149,12 @@ function saveCentral(string $action): string
         case 'cancelar':
             $contract=firstRow("SELECT * FROM assinaturas WHERE id=? AND estado<>'cancelada' FOR UPDATE",[$id]);
             ensure((bool)$contract,'Contrato indisponível.');
+            if (!empty($contract['referencia_externa'])) {
+                $link=firstRow("SELECT asaas_ambiente FROM contratacoes WHERE hotel_id=? AND BINARY asaas_assinatura=BINARY ?",
+                    [$contract['hotel_id'],$contract['referencia_externa']]);
+                ensure($link && in_array($link['asaas_ambiente'],['homologacao','producao'],true),'Confira o vínculo com o Asaas.');
+                asaasCancelarAssinatura($link['asaas_ambiente'],$contract['referencia_externa']);
+            }
             queryCentral("UPDATE assinaturas SET estado='cancelada',fim=? WHERE id=?",[$today,$id]);
             queryCentral("UPDATE pagamentos SET estado='cancelado' WHERE assinatura_id=? AND estado='pendente'",[$id]);
             queryCentral("UPDATE hoteis SET estado='suspenso' WHERE id=? AND estado='ativo'",[$contract['hotel_id']]);

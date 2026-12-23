@@ -240,7 +240,7 @@ Implementado em 16/12/2026. Substitui o demo no checkout quando o Asaas está di
 - **Webhook.** `pages/asaas/index.php` aceita apenas POST no domínio central. O token recebido (`asaas-access-token`) define o ambiente. O webhook consulta a cobrança no Asaas antes de liberar algo e deduplica por `eventos_pagamento`. Trata `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` (primeira mensalidade ou renovação, que avança `proximo_vencimento`), `PAYMENT_OVERDUE` (marca a assinatura como `atrasada`, sem suspender) e `PAYMENT_REFUNDED` (marca o pagamento como `estornado`). Configurar `https://hotelpetmix.com.br/asaas/webhook` nas duas contas, cada uma com o próprio token, de 16 ou mais caracteres.
 - **Fila.** `ativar_pedidos.php` não apaga pedido vencido com cobrança no Asaas sem antes consultar a cobrança. Se estiver paga, conclui. Se não, cancela a assinatura. A consulta roda no máximo uma vez por minuto. Reiniciar o `iniciar.cmd` após atualizar o código.
 - **No Windows**, o PHP local não tem lista de autoridades certificadoras. O cliente usa `CURLSSLOPT_NATIVE_CA` sem desligar a verificação.
-- **Migração 005.** `database/asaas.sql` adiciona as colunas do Asaas em `contratacoes`. Já aplicada neste ambiente local. Falta aplicar na produção.
+- **Migração 005.** `database/asaas.sql` adiciona as colunas do Asaas em `contratacoes`. Já aplicada neste ambiente local. As colunas de contratação e Asaas foram verificadas na KingHost pelas contratações de homologação.
 - **Verificado:** a conexão com o sandbox (chave inválida mostra uma mensagem genérica ao cliente), as máscaras e validações do cartão, a autenticação do webhook (token errado, evento ignorado, corpo inválido), a leitura das credenciais por ambiente e o padrão em homologação. **Pendente:** um Pix e um cartão aprovados com chave real de sandbox, a renovação e o estorno pelo webhook com URL pública e a conferência visual do cartão na central.
 
 ### Critérios para o proprietário validar
@@ -313,3 +313,21 @@ Adicione novos arquivos públicos ao índice do Git antes da prévia. O deploy i
 
 ## Instalação mobile
 A home comercial oferece Instalar aplicativo no topo em telas pequenas ou com ponteiro de toque. O manifesto app.webmanifest abre a raiz em fullscreen quando suportado. Há orientação manual para iOS e outros navegadores sem solicitação nativa. O app-sw.js só oferece uma mensagem offline na raiz, sem cache de dados ou de sessões. Os ícones e os arquivos da raiz estão incluídos no deploy FTPS.
+
+## Ativação na KingHost e homologação
+
+Esta seção substitui as instruções anteriores de ativação para a KingHost. O processo CLI com CREATE DATABASE continua destinado ao XAMPP. Na KingHost, config/kinghost.php usa apenas GET e POST de MySQL e Subdominio no domínio HotelPetMix. Não disponibilizar os segredos em /www ou no Git. No diretório privado hotelpetmix-runtime ficam secrets/revenda.json, hospedagem.json, inicio-automatico, estados por pedido, hotel.sql e 008_loja.sql. O deploy comum não atualiza esses arquivos SQL. Sincronizar as cópias privadas ao alterar o esquema. Não apagar o estado de um pedido com criação incerta sem conferir primeiro o recurso no painel.
+
+O webhook, o retorno ao checkout, a abertura do endereço e a central retomam o trabalho. O pacote de CronJob não foi contratado. A criação de novos recursos começa no número indicado pelo arquivo inicio-automatico para não provisionar retroativamente testes antigos. Cada pedido confirmado tem banco próprio e ambiente fixo. Somente homologação admite endereços teste-. Os endereços de teste ficam indisponíveis quando a central muda para produção.
+
+A API cria banco e subdomínio. O certificado curinga da KingHost cobre *.hotelpetmix.com.br após a propagação do DNS. O seletor individual do painel pode estar desligado com HTTPS válido. Só concluir a ativação quando a verificação TLS do host e a comparação do arquivo de imagem com a instalação atual passarem. Site inicia em preparação até a publicação pelo titular.
+
+Testes na KingHost em dezembro de 2026 incluíram painel mensal teste-pousada (base reservada) e anual teste-parque (criação pela API), renovação Pix antecipada e cancelamento de uma assinatura de teste antiga, bloqueio por atraso simulado e recuperação de acesso por e-mail. As boas-vindas são somente de produção. As vendas públicas permanecem pausadas. A migração dos bancos anteriores não é feita pela ativação de novos pedidos.
+
+### SSL e retomada de ativações
+
+A contratação semestral teste-bosque criou hotelpetmix04. O certificado curinga já emitido atendeu ao novo endereço sem ação no painel. O parâmetro experimental ssl não ativou o seletor e foi retirado. A regra no .htaccess redireciona HTTP para HTTPS nos domínios do HotelPetMix e preserva desafios ACME e o XAMPP.
+
+O monitor local deploy/verificar-ssl.ps1 chama POST /monitor-ssl com credencial exclusiva. Só processa pedidos pagos do ambiente atual com assinatura ativa, no máximo três por execução. Ele usa o arquivo privado hotelpetmix-runtime/secrets/ssl-monitor.dpapi no Windows e o servidor armazena apenas o SHA-256 em hotelpetmix-runtime/secrets/ssl-monitor.sha256 fora de www. Para migrar, gere 32 bytes aleatórios como 64 caracteres hexadecimais, proteja o texto com DPAPI no usuário que executa o monitor e publique somente seu hash na área privada do servidor. Nunca versionar esses arquivos.
+
+A tarefa local do Codex Verificar SSL dos hotéis pagos roda a cada 15 minutos. A ativação normal não exige o computador local. A contingência usa o painel autenticado somente para pedidos com falha de certificado persistente por pelo menos dez minutos. Não ligar ou desligar certificados só pelo estado do seletor. Falha de conexão, DNS ou conteúdo diferente exige investigação. A renovação do certificado curinga depende da hospedagem. Não trocar o ambiente de pagamento nem abrir vendas durante testes de homologação.

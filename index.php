@@ -25,7 +25,7 @@ if (defined('LOCAL_HOTEL')) {
 define('ADMIN_BASE_URL', BASE_URL . '/admin');
 
 // Captura a rota da URL (parâmetro 'url') e divide por "/"
-$route = explode("/", $_GET['url'] ?? 'inicio');
+$route = explode('/', trim((string)($_GET['url'] ?? ''), '/') ?: 'inicio');
 
 // Filtra caracteres perigosos da rota principal
 $mainRoute = preg_replace('/[^a-zA-Z0-9_-]/', '', $route[0]);

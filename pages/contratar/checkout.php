@@ -56,6 +56,7 @@ function holdAddress(array $plan, ?array $order): void
     ensure(telefoneValido($phone),'Informe um telefone válido com DDD.');
     ensure((bool)filter_var($email,FILTER_VALIDATE_EMAIL),'Informe um e-mail válido.');
     ensure(validSlug($slug),'Escolha outro endereço. Use letras sem acento, números e hífens internos.');
+    if (!hpmLocal()) ensure(kingPermitido($slug,asaasAmbienteAtivo($prefs)),'Escolha outro endereço para o hotel.');
     ensure(freeSlug($slug),'Endereço já reservado. Tente acrescentar o nome da sua cidade.');
     $password=field('senha');
     ensure(strlen($password)>=12 && strlen($password)<=72 && $password===field('confirmacao'),
@@ -113,6 +114,9 @@ function handleCheckout(string $action): void
         ensure($order && $order['id']===(int)field('pedido'),'Pedido expirado. Comece novamente.');
         if (!$order['hotel_id']) {
             ensure(!$order['vencido'],'O prazo para pagamento terminou. Revise seus dados.');
+            if (!hpmLocal() && in_array($action,['pix','cartao'],true)) {
+                ensure(pedidoAutomatico((int)$order['id']) && kingDisponivel($order['subdominio'],asaasAmbienteAtivo($GLOBALS['prefs'])), 'Endereço ainda em preparação. Nenhuma cobrança foi iniciada.');
+            }
             if ($action==='aprovar') approveSimulation($order);
             elseif ($action==='recusar') checkoutQuery("UPDATE contratacoes SET estado='recusada' WHERE id=?",[$order['id']]);
             elseif ($action==='pix') {

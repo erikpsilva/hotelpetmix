@@ -111,6 +111,10 @@ try {
         registrarEvento($db, (int)$pagamento['id'], $provedor, $eventoId);
     }
     $db->commit();
+    if (isset($pedido['id']) && !$pedido['hotel_id']) {
+        require_once ROOT.'/config/hospedagem.php';
+        ativarHospedagem($db,(int)$pedido['id']);
+    }
     webhookResposta(200, 'Processado.');
 } catch (Throwable $erro) {
     if ($db->inTransaction()) $db->rollBack();

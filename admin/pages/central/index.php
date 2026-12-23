@@ -76,6 +76,21 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
 }
 if ($admin) {
+    $activationQueue=[];
+    if (!hpmLocal() && $_SERVER['REQUEST_METHOD']==='GET' && $page==='inicio') {
+        require_once ROOT.'/config/hospedagem.php';
+        $jobs=queryCentral("SELECT id,subdominio FROM contratacoes WHERE estado='paga' AND asaas_ambiente=? ORDER BY COALESCE(proxima_tentativa,NOW()),id",[$prefs['ambiente']])->fetchAll();
+        $checked=false;
+        foreach ($jobs as $job) {
+            if (!pedidoAutomatico((int)$job['id'])) continue;
+            if (!$checked) {
+                $checked=true;
+                queryCentral("UPDATE contratacoes SET proxima_tentativa=NOW() WHERE id=? AND estado='paga'",[$job['id']]);
+                if (ativarHospedagem($db,(int)$job['id'])) continue;
+            }
+            $activationQueue[]=$job['subdominio'];
+        }
+    }
     $hotels=queryCentral("SELECT h.id,h.nome,h.responsavel,h.subdominio,h.email,h.telefone,h.documento,h.estado,a.id contrato,a.estado assinatura,c.estado implantacao FROM hoteis h LEFT JOIN contratacoes c ON c.hotel_id=h.id LEFT JOIN assinaturas a ON a.hotel_id=h.id AND a.estado<>'cancelada' ORDER BY h.nome")->fetchAll();
     $contracts=queryCentral("SELECT a.*,h.nome,p.nome plano,p.meses, EXISTS(SELECT 1 FROM pagamentos pg WHERE pg.assinatura_id=a.id AND pg.provedor IN ('simulado','asaas-homologacao')) simulado FROM assinaturas a JOIN hoteis h ON h.id=a.hotel_id JOIN planos p ON p.id=a.plano_id ORDER BY a.estado='cancelada',a.proximo_vencimento")->fetchAll();
     $payments=queryCentral("SELECT p.*,a.hotel_id,h.nome FROM pagamentos p JOIN assinaturas a ON a.id=p.assinatura_id JOIN hoteis h ON h.id=a.hotel_id ORDER BY p.id DESC")->fetchAll();

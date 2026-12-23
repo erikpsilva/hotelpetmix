@@ -45,6 +45,7 @@ if (!$usuario || !password_verify($senha, $usuario['senha'])) {
     exit;
 }
 
+$_SESSION['hotel_versao']=hash('sha256',$usuario['senha']);
 unset($usuario['senha']);
 session_regenerate_id(true);
 $usuario['hotel'] = hotelSubdomain() ?? '';

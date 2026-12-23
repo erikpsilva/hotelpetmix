@@ -5,8 +5,13 @@ if (session_status()!==PHP_SESSION_ACTIVE) session_start();
 $token=hash_hmac('sha256', $hotelKey.'|agenda', $_SESSION['hotel_token']??=bin2hex(random_bytes(32)));
 $write=$demo;
 if (!$demo) {
-    $user=rows('SELECT nivel_acesso FROM admin_usuarios WHERE id=?',[$_SESSION['usuario']['id']])[0]??null;
-    if (!$user) { http_response_code(403); exit; }
+    $user=rows('SELECT nivel_acesso,senha FROM admin_usuarios WHERE id=?',[$_SESSION['usuario']['id']])[0]??null;
+    if (!$user || !hash_equals(hash('sha256',$user['senha']),$_SESSION['hotel_versao']??'')) {
+        unset($_SESSION['usuario'],$_SESSION['hotel_versao']);
+        header('Location: '.ADMIN_BASE_URL.'/',true,303);
+        exit;
+    }
+    unset($user['senha']);
     $write=$user['nivel_acesso']==='admin';
 }
 if ($_SERVER['REQUEST_METHOD']==='POST') {
