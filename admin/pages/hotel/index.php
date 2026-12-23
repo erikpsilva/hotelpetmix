@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 $wallet=$write?saldoHotel():['mov'=>[]];
 $_SESSION['saque_hotel']??=bin2hex(random_bytes(24));
 $data=[
-    'tarifas'=>$write?tarifasHotel():[], 'prazoCartao'=>$write?prazoHotel():32,
+    'tarifas'=>$write?(['tar_saque'=>tarifaSaque()]+tarifasHotel()):[], 'prazoCartao'=>$write?prazoHotel():32,
     'promocoes'=>rows('SELECT * FROM promocoes ORDER BY especie_id,noites'),
     'banners'=>rows('SELECT * FROM banners ORDER BY ordem,id'),
     'publicUrl'=>$publicUrl,'wallet'=>$wallet,'modo'=>$conta['modo'],
@@ -91,6 +91,6 @@ $data=[
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=BASE_URL?>/scripts/senha.js"></script>
 <script src="<?=BASE_URL?>/scripts/modal.js"></script>
-<script src="<?=ADMIN_BASE_URL?>/pages/hotel/loja.js"></script>
+<script src="<?=ADMIN_BASE_URL?>/pages/hotel/loja.js?v=<?=filemtime(__DIR__.'/loja.js')?>"></script>
 <script src="<?=ADMIN_BASE_URL?>/pages/hotel/panel.js?v=<?=filemtime(__DIR__ . '/panel.js')?>"></script>
 </body></html>

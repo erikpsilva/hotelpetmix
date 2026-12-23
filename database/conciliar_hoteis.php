@@ -48,10 +48,10 @@ foreach($central->query("SELECT chave_banco FROM hoteis WHERE estado='ativo'")->
         $failed++;
         continue;
     }
-    if (!is_file("$dir/recebimentos/$hotelKey.json")) continue;
     try {
-        $conta=contaHotel();
-        ensure(isset($conta['key']),'Configuração inválida.');
+        $conta=contaHotel($key);
+        if ($conta['modo']==='offline') continue;
+        ensure(isset($conta['key']) || $conta['modo']===INTERNA,'Configuração inválida.');
         $db=hpmConnect('hotel',$key);
         $ids=rows("SELECT id FROM carteira WHERE ambiente=? AND externo IS NOT NULL AND estado NOT IN ('cancelado','estornado') ORDER BY id",[$conta['modo']]);
         foreach($ids as $item) {

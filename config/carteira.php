@@ -2,18 +2,46 @@
 declare(strict_types=1);
 if (!defined('ROOT')) exit;
 require_once __DIR__.'/asaas.php';
+require_once __DIR__.'/forms.php';
 require_once __DIR__.'/tarifas.php';
+require_once __DIR__.'/saque_sandbox.php';
 
-// Uma credencial por estabelecimento. Nunca usar o token das assinaturas.
-function contaHotel(): array {
+// O livro interno nunca compartilha saldo com demo, subcontas ou produção.
+const INTERNA='interno_sandbox';
+function carteiraInterna(int $hotel): array {
+    $cfg=asaasConfig('homologacao');
+    ensure($hotel>0 && str_starts_with($cfg['key']??'','$aact_hmlg_'),'Sandbox indisponível.');
+    $saques=is_readable(hpmRuntimeDir().'/secrets/saque-sandbox.json');
+    return ['modo'=>INTERNA,'hotel'=>$hotel,'wallet'=>null,'saques'=>$saques];
+}
+function referenciaInterna(int $hotel,string $ref): string {
+    ensure($hotel>0 && preg_match('/^[a-f0-9]{48}$/D',$ref),'Referência de carteira inválida.');
+    return "hpm-$hotel-$ref";
+}
+function tarifaSaque():int {
+    global $conta;
+    return $conta['modo']===INTERNA?100:tarifasHotel()['tar_saque'];
+}
+function contaHotel(?string $chaveBanco=null): array {
     global $hotelKey,$demo;
     $local=hpmLocal() && PHP_SAPI==='cli-server' && ($_SERVER['REMOTE_ADDR']??'')==='127.0.0.1'
         && ($_SERVER['HTTP_HOST']??'')==='127.0.0.1:8764';
     $file=hpmRuntimeDir()."/secrets/recebimentos/$hotelKey.json";
-    if (!$demo && is_file($file)) {
-        $settings = getDbConnection(true)->query("SELECT valores FROM configuracoes WHERE grupo='asaas'")->fetchColumn();
+    if (!$demo) {
+        $central=getDbConnection(true);
+        $settings = $central->query("SELECT valores FROM configuracoes WHERE grupo='asaas'")->fetchColumn();
         $mode = json_decode($settings ?: '{}', true)['ambiente'] ?? 'homologacao';
-        return credenciaisCarteira(json_decode(file_get_contents($file),true) ?: [], $mode);
+        if (is_file($file)) {
+            $cfg=json_decode(file_get_contents($file),true,16,JSON_THROW_ON_ERROR);
+            if (!empty($cfg[$mode]['api_key']) || isset($cfg['api_key']) || $mode!=='homologacao') return credenciaisCarteira($cfg,$mode);
+        }
+        if ($mode==='homologacao' && str_starts_with(asaasConfig($mode)['key']??'','$aact_hmlg_')) {
+            $lookup=$central->prepare("SELECT id,chave_banco FROM hoteis WHERE estado='ativo' AND ".
+                ($chaveBanco===null?'subdominio=?':'chave_banco=?'));
+            $lookup->execute([$chaveBanco??hotelSubdomain()]);
+            $hotel=$lookup->fetch();
+            if ($hotel && hpmDbConfig('hotel',$hotel['chave_banco'])['name']===$hotelKey) return carteiraInterna((int)$hotel['id']);
+        }
     }
     return ['modo'=>$local?'demo':'offline','saques'=>$local];
 }
@@ -34,11 +62,20 @@ function credenciaisCarteira(array $file, string $mode): array {
 
 function apiHotel(string $path,?array $data=null): array {
     global $conta;
-    ensure(isset($conta['key']),'Conta do estabelecimento indisponível.');
     try {
+        if ($conta['modo']===INTERNA) {
+            $cfg=asaasConfig('homologacao');
+            ensure(str_starts_with($cfg['key']??'','$aact_hmlg_'),'Sandbox indisponível.');
+            if ($data!==null) {
+                ensure(in_array($path,['/customers','/payments','/transfers'],true),'Operação inválida.');
+                if ($path==='/payments') $data['externalReference']=referenciaInterna($conta['hotel'],$data['externalReference']);
+            } else ensure((bool)preg_match('~^/(payments|transfers)/[a-zA-Z0-9_-]+$~D',$path),'Consulta inválida.');
+            return asaas('homologacao',$data?'POST':'GET',$path,$data);
+        }
+        ensure(isset($conta['key']),'Conta do estabelecimento indisponível.');
         return asaasHttp(['url'=>ASAAS_AMBIENTES[$conta['modo']]['url'],'key'=>$conta['key']],$data?'POST':'GET',$path,$data);
     } catch (AsaasErro $e) {
-        throw new DomainException('Não foi possível confirmar a operação com o Asaas. Confira o extrato antes de tentar novamente.');
+        throw new DomainException('Não foi possível confirmar a operação com o Asaas. Confira o extrato antes de tentar novamente.',0,$e);
     }
 }
 function saldoHotel(bool $lock=false): array {
@@ -48,12 +85,12 @@ function saldoHotel(bool $lock=false): array {
         rows("UPDATE carteira SET estado='disponivel' WHERE ambiente='demo' AND estado='pendente' AND tipo<>'saque' AND liberar_em<=?",[date('Y-m-d')]);
     }
     $mov=rows("SELECT * FROM carteira WHERE ambiente=? ORDER BY id DESC".($lock?' FOR UPDATE':''),[$conta['modo']]);
-    $saldo=$pendente=$bloqueado=0;
+    $saldo=$pendente=$bloqueado=$reservado=0;
     foreach ($mov as $m) {
         $valor=(int)$m['bruto']; $taxa=(int)$m['taxa'];
         if ($m['tipo']==='saque') {
             if ($m['estado']==='disponivel') $saldo-=$valor+$taxa;
-            if (in_array($m['estado'],['processando','pendente','bloqueado'],true)) $bloqueado+=$valor+$taxa;
+            if (in_array($m['estado'],['processando','pendente','bloqueado'],true)) $reservado+=$valor+$taxa;
         } elseif ($m['estado']==='disponivel') $saldo+=$valor-$taxa;
         elseif ($m['estado']==='pendente') $pendente+=$valor-$taxa;
         elseif ($m['estado']==='bloqueado') $bloqueado+=$valor-$taxa;
@@ -67,7 +104,8 @@ function saldoHotel(bool $lock=false): array {
         }
         $mov[$i]['acumulado']=$running;
     }
-    $saldo-=$bloqueado;
+    $saldo-=$reservado;
+    $bloqueado+=$reservado;
     return compact('saldo','pendente','bloqueado','mov');
 }
 function cobrarHotel(string $tipo,string $descricao,int $valor,string $metodo,?int $reserva=null,?string $nome=null): string {
@@ -88,6 +126,12 @@ function sincronizarMovimento(array $m): void {
     if (!$m['externo'] || $m['ambiente']!==$conta['modo']) return;
     $saque=$m['tipo']==='saque';
     $obj=apiHotel(($saque?'/transfers/':'/payments/').rawurlencode($m['externo']));
+    if ($conta['modo']===INTERNA) {
+        $ref=referenciaInterna($conta['hotel'],$m['referencia']);
+        $externa=$obj['externalReference']??'';
+        if ($saque) $externa=preg_replace('/-[a-zA-Z0-9_-]{27}$/D','',$externa);
+        ensure($externa===$ref,'Movimento de outra carteira.');
+    }
     ensure($obj['id']===$m['externo'] && centavos($obj['value'])===$m['bruto'],'Confira a transação no Asaas.');
     $status=$obj['status'];
     if (!$saque) {
@@ -96,6 +140,7 @@ function sincronizarMovimento(array $m): void {
     if ($saque) {
         $state=match($status){'DONE'=>'disponivel','FAILED','CANCELLED'=>'cancelado',default=>'pendente'};
         $fee=$m['taxa'];
+        $cost=isset($obj['transferFee'])?centavos($obj['transferFee']):null;
     } else {
         $state=match($status){
             'RECEIVED'=>'disponivel','CONFIRMED'=>'pendente','REFUNDED'=>'estornado',
@@ -124,7 +169,7 @@ function sacarHotel(): void {
         $user=rows('SELECT senha FROM admin_usuarios WHERE id=? AND nivel_acesso="admin"',[$_SESSION['usuario']['id']])[0]??[];
         ensure(password_verify((string)($_POST['senha']??''),$user['senha']??''),'Confirme a senha do administrador.');
     }
-    $taxa=tarifasHotel()['tar_saque'];
+    $taxa=tarifaSaque();
     ensure(field('taxa_saque')===(string)$taxa,'A tarifa mudou. Atualize a página e confira o valor.');
     ensure(saldoHotel(true)['saldo']>=$valor+$taxa,'Saldo insuficiente para o saque e a tarifa.');
     rows("INSERT INTO carteira(referencia,ambiente,tipo,descricao,pessoa,metodo,bruto,taxa,estado) VALUES(?,?,'saque','Saque Pix',?,'pix',?,?,?)",
@@ -132,10 +177,23 @@ function sacarHotel(): void {
     unset($_SESSION['saque_hotel']);
     if (!$sim) {
         // Persistir o bloqueio antes de transmitir. Uma resposta incerta exige conciliação.
+        $externa=$ref;
+        if ($conta['modo']===INTERNA) {
+            $externa=assinarSaque(referenciaInterna($conta['hotel'],$ref),$valor,$key,time()+600,configSaqueSandbox()['assinatura']);
+        }
         $db->commit();
-        $obj=apiHotel('/transfers',['value'=>$valor/100,'pixAddressKey'=>$key,'pixAddressKeyType'=>$tipo,'externalReference'=>$ref]);
+        try {
+            $obj=apiHotel('/transfers',['value'=>$valor/100,'pixAddressKey'=>$key,'pixAddressKeyType'=>$tipo,'externalReference'=>$externa]);
+        } catch (DomainException $e) {
+            $cause=$e->getPrevious();
+            if ($cause instanceof AsaasErro && in_array($cause->status,[400,401,403,422],true)) {
+                rows("UPDATE carteira SET estado='cancelado' WHERE referencia=? AND estado='processando' AND externo IS NULL",[$ref]);
+                throw new DomainException('Saque recusado pelo Asaas. O saldo e a tarifa foram liberados.',0,$cause);
+            }
+            throw $e;
+        }
         ensure(!empty($obj['id']),'Transferência sem confirmação. Confira no Asaas.');
-        rows("UPDATE carteira SET externo=?,estado='pendente' WHERE referencia=?",[$obj['id'],$ref]);
+        rows("UPDATE carteira SET externo=?,estado='pendente' WHERE referencia=? AND externo IS NULL",[$obj['id'],$ref]);
         $db->beginTransaction();
     }
 }

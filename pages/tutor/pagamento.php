@@ -26,7 +26,7 @@ $prices=$cart['prices']; $qty=count($cart['ids']);
 <?php foreach (['pix'=>'Pix','cartao'=>'Cartão de crédito'] as $key=>$label): ?>
 <label class="pet"><input type="radio" required name="metodo" value="<?=$key?>" <?=$key==='pix'?'checked':''?> data-total="<?=esc(brl(totalReserva($cart,$key)/100))?>"><?=$label?> · <?=brl(totalReserva($cart,$key)/100)?></label>
 <?php endforeach ?></div>
-<p><?=$localPayment?'Simulação local, sem cobrança real.':($conta['modo']==='offline'?'Pague diretamente ao hotel.':'Pagamento via Asaas · '.esc($conta['modo']))?> A reserva aguarda confirmação do hotel.</p>
+<p><?=$localPayment?'Simulação local, sem cobrança real.':($conta['modo']==='offline'?'Pague diretamente ao hotel.':($conta['modo']===INTERNA?'Teste da carteira HotelPetMix. Use apenas dados fictícios.':'Pagamento via Asaas · '.esc($conta['modo'])))?> A reserva aguarda confirmação do hotel.</p>
 <button class="btn"><?=$localPayment?'Simular pagamento':($conta['modo']==='offline'?'Solicitar reserva':'Continuar para pagamento')?> →</button>
 </form>
 </section>

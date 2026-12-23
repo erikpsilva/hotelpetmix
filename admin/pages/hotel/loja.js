@@ -42,7 +42,7 @@ function lojaView(page) {
       ])),newBtn(page,"Novo banner"));
   }
   const wallet=d.wallet;
-  const mode={demo:"Simulação local · Nenhum dinheiro real é movimentado.",offline:"Configure a conta Asaas deste hotel para receber pagamentos.",homologacao:"Asaas · Homologação. Apenas testes.",producao:"Asaas · Produção"}[d.modo];
+  const mode={demo:"Simulação local · Nenhum dinheiro real é movimentado.",offline:"Recebimentos indisponíveis. Consulte a central HotelPetMix.",interno_sandbox:"Carteira HotelPetMix · Sandbox. Saldo e saques simulados, sem dinheiro real.",homologacao:"Asaas · Homologação. Apenas testes.",producao:"Asaas · Produção"}[d.modo];
   const status=m=>m.tipo==="saque"&&m.estado==="disponivel"?"Enviado":({aberto:"Aguardando pagamento",pendente:"Pendente",processando:"Em análise",disponivel:"Disponível",cancelado:"Cancelado",bloqueado:"Bloqueado",estornado:"Estornado"})[m.estado];
   const currency=n=>money(n/100);
   const method=m=>m.metodo==="pix"?"Pix":"Cartão";

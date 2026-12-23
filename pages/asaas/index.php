@@ -4,9 +4,9 @@ declare(strict_types=1);
 // Webhook do Asaas: https://hotelpetmix.com.br/asaas/webhook
 // Configurar nas duas contas do Asaas (sandbox e produção), cada uma com o token do seu ambiente em secrets/asaas.json.
 // O token recebido identifica o ambiente: um evento de homologação nunca vira pagamento de produção.
-// Eventos usados: PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_REFUNDED.
+// Sandbox também recebe TRANSFER_DONE, TRANSFER_FAILED e TRANSFER_CANCELLED.
 
-if (!defined('ROOT') || $subdomain !== null || !in_array($route[1] ?? '', ['webhook','carteira'], true)) {
+if (!defined('ROOT') || $subdomain !== null || !in_array($route[1] ?? '', ['webhook','carteira','autorizar-sandbox'], true)) {
     http_response_code(404);
     exit;
 }
@@ -27,6 +27,10 @@ function registrarEvento(PDO $db, int $pagamento, string $provedor, string $even
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') webhookResposta(405, 'Use POST.');
 $recebido = (string)($_SERVER['HTTP_ASAAS_ACCESS_TOKEN'] ?? '');
+if ($route[1]==='autorizar-sandbox') {
+    require __DIR__.'/autorizar.php';
+    exit;
+}
 if ($route[1] === 'carteira') {
     require __DIR__.'/carteira.php';
     exit;
@@ -46,6 +50,16 @@ if (!$configurado) webhookResposta(503, 'Webhook não configurado.');
 if (!$amb) webhookResposta(401, 'Token inválido.');
 $provedor = asaasProvedor($amb);
 $evento = json_decode((string)file_get_contents('php://input'), true);
+if ($amb==='homologacao' && is_array($evento) && is_string($evento['event']??null)) {
+    $transfer=str_starts_with($evento['event'],'TRANSFER_');
+    $item=$evento[$transfer?'transfer':'payment']??[];
+    if (($transfer || str_starts_with($evento['event'],'PAYMENT_'))
+        && is_string($item['externalReference']??null) && str_starts_with($item['externalReference'],'hpm-')) {
+        require __DIR__.'/interna.php';
+        exit;
+    }
+    if ($transfer) webhookResposta(200,'Transferência externa à carteira.');
+}
 $cobranca = $evento['payment'] ?? null;
 if (!is_array($evento) || !is_array($cobranca) || empty($evento['event']) || empty($cobranca['id'])) {
     webhookResposta(400, 'Evento inválido.');

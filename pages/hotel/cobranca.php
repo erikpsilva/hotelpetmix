@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
                     'description'=>$charge['descricao'],'value'=>$charge['bruto']/100,'dueDate'=>$today,'externalReference'=>$ref]);
                 $url=$invoice['invoiceUrl']??'';
                 ensure(!empty($invoice['id']) && preg_match('~^https://([a-z0-9-]+\.)*asaas\.com/~i',$url),'Confira a fatura no Asaas.');
-                rows("UPDATE carteira SET externo=?,fatura=?,estado='aberto' WHERE id=?",[$invoice['id'],$url,$charge['id']]);
+                rows("UPDATE carteira SET externo=?,fatura=?,estado=IF(estado='processando','aberto',estado) WHERE id=? AND (externo IS NULL OR externo=?)",[$invoice['id'],$url,$charge['id'],$invoice['id']]);
                 header('Location: '.$url,true,303);exit;
             }
         }
@@ -59,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/contratar/style.css"></head><body>
 <div class="login"><section><small><?=esc($site['titulo'])?> · <?=esc($conta['modo'])?></small>
 <h1><?=esc($charge['descricao'])?></h1><h2><?=brl($charge['bruto']/100)?> · <?=$charge['metodo']==='pix'?'Pix':'Cartão de crédito'?></h2>
+<?php if ($conta['modo']===INTERNA): ?><p>Sandbox HotelPetMix · Use apenas dados fictícios. Nenhum valor real será cobrado.</p><?php endif ?>
 <?php if ($error): ?><p role="alert"><?=esc($error)?></p><?php endif ?>
 <?php if ($charge['estado']==='aberto'): ?>
 <form method="post"><input type="hidden" name="csrf" value="<?=esc($account['csrf'])?>">
