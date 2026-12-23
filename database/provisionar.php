@@ -43,7 +43,7 @@ function provisionar(PDO $db, int $hotelId, string $secrets): void
             JOIN assinaturas a ON a.id=p.assinatura_id
             WHERE c.hotel_id=? AND a.hotel_id=c.hotel_id AND a.estado='ativa' AND p.estado='confirmado'
             AND p.valor=c.valor AND (p.provedor='simulado'
-                OR (p.referencia=c.asaas_cobranca AND a.referencia_externa=c.asaas_assinatura
+                OR (CAST(p.referencia AS BINARY)=CAST(c.asaas_cobranca AS BINARY) AND CAST(a.referencia_externa AS BINARY)=CAST(c.asaas_assinatura AS BINARY)
                     AND ((p.provedor='asaas' AND c.asaas_ambiente='producao')
                       OR (p.provedor='asaas-homologacao' AND c.asaas_ambiente='homologacao'))))
             AND c.estado IN ('paga','falha')");

@@ -71,7 +71,7 @@ try {
         webhookResposta(200, 'Evento já processado.');
     }
     $assinatura = !empty($cobranca['subscription'])
-        ? asaasSql($db, 'SELECT a.* FROM assinaturas a JOIN contratacoes c ON c.hotel_id=a.hotel_id AND c.asaas_assinatura=a.referencia_externa WHERE a.referencia_externa=? AND c.asaas_ambiente=? AND c.asaas_cliente=? FOR UPDATE', [$cobranca['subscription'], $amb, $cobranca['customer'] ?? ''])->fetch()
+        ? asaasSql($db, 'SELECT a.* FROM assinaturas a JOIN contratacoes c ON c.hotel_id=a.hotel_id AND CAST(c.asaas_assinatura AS BINARY)=CAST(a.referencia_externa AS BINARY) WHERE a.referencia_externa=? AND c.asaas_ambiente=? AND c.asaas_cliente=? FOR UPDATE', [$cobranca['subscription'], $amb, $cobranca['customer'] ?? ''])->fetch()
         : null;
 
     if ($tipo === 'PAYMENT_CONFIRMED' || $tipo === 'PAYMENT_RECEIVED') {

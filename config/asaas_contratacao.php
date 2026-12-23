@@ -54,6 +54,14 @@ function asaasGarantirCliente(PDO $db, array &$order): string
     return $order['asaas_cliente'] = $cliente['id'];
 }
 
+function asaasExigirPix(array $assinatura, array $cobranca): void
+{
+    // Sem chave Pix ativa, o Asaas pode substituir a assinatura por boleto.
+    if (($assinatura['billingType'] ?? null) !== 'PIX' || ($cobranca['billingType'] ?? null) !== 'PIX') {
+        throw new DomainException('Pix indisponível no momento. Escolha cartão ou tente mais tarde.');
+    }
+}
+
 function asaasNovaAssinatura(PDO $db, array &$order, string $forma, array $extra = []): array
 {
     $amb = $order['asaas_ambiente'];
@@ -68,11 +76,14 @@ function asaasNovaAssinatura(PDO $db, array &$order, string $forma, array $extra
         'description' => "HotelPetMix · ".($meses===1?'Mensal':($meses===6?'Semestral':'Anual'))." · " . $order['subdominio'] . '.hotelpetmix.com.br',
         'externalReference' => 'contratacao-' . $order['id'],
     ] + $extra);
-    $cobrancas = asaas($amb, 'GET', '/subscriptions/' . rawurlencode($assinatura['id']) . '/payments');
-    $primeira = $cobrancas['data'][0] ?? null;
-    if (!$primeira) {
-        asaasCancelarAssinatura($amb, $assinatura['id']);
-        throw new AsaasErro('O Asaas não gerou a primeira cobrança. Tente novamente.');
+    try {
+        $cobrancas = asaas($amb, 'GET', '/subscriptions/' . rawurlencode($assinatura['id']) . '/payments');
+        $primeira = $cobrancas['data'][0] ?? null;
+        if (!$primeira) throw new AsaasErro('O Asaas não gerou a primeira cobrança. Tente novamente.');
+        if ($forma === 'pix') asaasExigirPix($assinatura, $primeira);
+    } catch (AsaasErro | DomainException $erro) {
+        if ($forma === 'pix' || isset($cobrancas)) asaasCancelarAssinatura($amb, $assinatura['id']);
+        throw $erro;
     }
     asaasSql($db, 'UPDATE contratacoes SET forma=?,asaas_assinatura=?,asaas_cobranca=?,pix_copia_cola=NULL,pix_qr=NULL WHERE id=?',
         [$forma, $assinatura['id'], $primeira['id'], $order['id']]);
@@ -112,12 +123,25 @@ function asaasDescartarTentativa(PDO $db, array &$order, bool $novoCliente = fal
     return false;
 }
 
+final class PixPendente extends DomainException {}
+
 function asaasIniciarPix(PDO $db, array $order, string $ambiente): void
 {
-    if ($order['asaas_assinatura'] && asaasDescartarTentativa($db, $order)) return;
-    asaasUsarAmbiente($db, $order, $ambiente);
-    $cobranca = asaasNovaAssinatura($db, $order, 'pix');
-    $pix = asaas($ambiente, 'GET', '/payments/' . rawurlencode($cobranca['id']) . '/pixQrCode');
+    if ($order['forma'] === 'pix' && $order['asaas_ambiente'] === $ambiente
+        && $order['asaas_assinatura'] && $order['asaas_cobranca']) {
+        if (asaasConsultarPix($db, $order)) return;
+        $id = $order['asaas_cobranca'];
+    } else {
+        if ($order['asaas_assinatura'] && asaasDescartarTentativa($db, $order)) return;
+        asaasUsarAmbiente($db, $order, $ambiente);
+        $id = asaasNovaAssinatura($db, $order, 'pix')['id'];
+    }
+    try {
+        $pix = asaas($ambiente, 'GET', '/payments/' . rawurlencode($id) . '/pixQrCode');
+        if (empty($pix['payload'])) throw new AsaasErro('Pix sem código.');
+    } catch (AsaasErro $erro) {
+        throw new PixPendente('O código Pix ainda não está disponível. Tente gerar novamente ou escolha cartão.', 0, $erro);
+    }
     // O endereço fica reservado por 24 horas enquanto o Pix não é pago.
     asaasSql($db, 'UPDATE contratacoes SET pix_copia_cola=?,pix_qr=?,expira=GREATEST(expira,NOW()+INTERVAL 1 DAY) WHERE id=?',
         [$pix['payload'] ?? '', $pix['encodedImage'] ?? '', $order['id']]);

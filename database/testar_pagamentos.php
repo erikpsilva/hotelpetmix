@@ -18,6 +18,13 @@ foreach (['pix'=>'PIX','cartao'=>'CREDIT_CARD'] as $forma=>$tipo) {
         catch(DomainException) {}
     }
 }
+$pix=['billingType'=>'PIX'];
+$boleto=['billingType'=>'BOLETO'];
+asaasExigirPix($pix,$pix);
+foreach ([[$boleto,$pix],[$pix,$boleto],[$boleto,$boleto],[$pix,[]]] as [$subscription,$invoice]) {
+    try { asaasExigirPix($subscription,$invoice); throw new RuntimeException('Método divergente aceito como Pix.'); }
+    catch (DomainException) {}
+}
 $cfg=[];
 foreach(ASAAS_AMBIENTES as $mode=>$info) {
     $cfg[$mode]=['api_key'=>$info['prefixo'].str_repeat('x',32),'saques'=>true,'wallet_plataforma'=>'test'];

@@ -115,7 +115,15 @@ function handleCheckout(string $action): void
             ensure(!$order['vencido'],'O prazo para pagamento terminou. Revise seus dados.');
             if ($action==='aprovar') approveSimulation($order);
             elseif ($action==='recusar') checkoutQuery("UPDATE contratacoes SET estado='recusada' WHERE id=?",[$order['id']]);
-            elseif ($action==='pix') asaasIniciarPix($db,$order,asaasAmbienteAtivo($GLOBALS['prefs']));
+            elseif ($action==='pix') {
+                try {
+                    asaasIniciarPix($db,$order,asaasAmbienteAtivo($GLOBALS['prefs']));
+                } catch (PixPendente $erro) {
+                    // A assinatura já existe no Asaas. Preserve o vínculo para retomar a mesma cobrança.
+                    $db->commit();
+                    throw $erro;
+                }
+            }
             elseif ($action==='cartao') asaasPagarCartao($db,$order,[
                 'titular'=>field('titular'),'numero'=>field('numero'),'validade'=>field('validade'),'cvv'=>field('cvv'),
                 'cpf'=>field('cpf_titular'),'cep'=>field('cep'),'numero_endereco'=>field('numero_endereco')],$_SERVER['REMOTE_ADDR']??'',asaasAmbienteAtivo($GLOBALS['prefs']));
