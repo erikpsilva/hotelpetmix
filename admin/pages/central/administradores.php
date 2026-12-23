@@ -41,8 +41,8 @@ $cpfVisivel=fn(?string $cpf)=>$cpf ? substr($cpf,0,3).'.***.***-'.substr($cpf,-2
 <label>Nome completo<input name="nome" required minlength="3" maxlength="150" autocomplete="off"></label>
 <label>E-mail de acesso<input name="email" type="email" required maxlength="150" autocomplete="off"></label>
 <label>CPF (opcional)<input name="cpf" autocomplete="off"></label>
-<label>Senha inicial<input type="password" name="senha" required minlength="12" maxlength="72" autocomplete="new-password"></label>
-<label>Repita a senha<input type="password" name="confirmar" required minlength="12" maxlength="72" autocomplete="new-password"></label>
-<small>Entregue a senha pessoalmente ou por um canal seguro. A pessoa pode trocá-la em Meus dados depois de entrar.</small>
+<label>Senha inicial<input type="password" name="senha" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+<label>Repita a senha<input type="password" name="confirmar" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+<small>Use pelo menos 8 caracteres e no máximo 72 bytes. Entregue a senha pessoalmente ou por um canal seguro. A pessoa pode trocá-la em Meus dados depois de entrar.</small>
 <div class="actions"><button type="button" data-close>Voltar</button><button class="primary">Cadastrar administrador</button></div>
 </form></dialog>

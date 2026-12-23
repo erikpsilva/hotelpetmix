@@ -335,3 +335,7 @@ A tarefa local do Codex Verificar SSL dos hotéis pagos roda a cada 15 minutos. 
 ## Prévia do site de cada hotel
 
 A home comercial leva a /exemplo. O exemplo usa a home real com dados fictícios, sem consulta a hotéis, criação de reserva ou envio de logomarca. Em Meu site, Personalizar e visualizar carrega a própria página do estabelecimento em uma prévia do mesmo domínio. As mudanças de identidade ficam no navegador até a submissão do formulário. Voltar descarta a edição. Salvar rascunho guarda os campos de identidade em site.rascunho (008_loja.sql) sem alterar a versão pública. Publicar exige confirmação, aplica o conteúdo e limpa o rascunho. Descartar rascunho e Retirar do ar são ações independentes. Galeria, banners e serviços continuam com controles próprios. Manter os atributos de prévia em pages/hotel/index.php ao mudar o layout. O editor compartilhado fica em pages/exemplo.
+
+## Contratação pública no Sandbox
+
+Em homologação na KingHost, /contratar funciona sem login na central. O prefixo teste- é obrigatório. O Asaas Sandbox confirma o pagamento e o fluxo normal provisiona banco, HTTPS e administrador do hotel. A pausa das vendas reais fica preservada. O limite de 5 inclui pedidos de teste em aberto e hotéis de teste das últimas 24 horas com sessão iniciada por test. Sessões antigas demo permanecem sem provisionamento, inclusive em webhooks tardios. Os recursos de hospedagem são reais e não expiram automaticamente.

@@ -21,6 +21,7 @@ if (isset($_SESSION['central_atividade']) && time()-$_SESSION['central_atividade
 $today=date('Y-m-d');
 $token=$_SESSION['central_token']??=bin2hex(random_bytes(32));
 $url=ADMIN_BASE_URL.'/central';
+
 // Inativo ou excluído perde o acesso já na próxima página.
 $admin=firstRow("SELECT id,nome_completo FROM admin_usuarios WHERE id=? AND nivel_acesso='admin' AND ativo=1 AND excluido_em IS NULL",[$_SESSION['usuario']['id']??0]);
 if ($admin) $_SESSION['central_atividade']=time();
@@ -140,7 +141,7 @@ if ($admin) {
 <label>CPF<input name="cpf" inputmode="numeric" required maxlength="14" value="<?=h(field('cpf'))?>"></label>
 <?php endif ?>
 <label>E-mail<input name="email" required type="email" autocomplete="username" value="<?=h(field('email'))?>"></label>
-<label>Senha<?=$setup?' · mínimo de 12 caracteres':''?><input type="password" required name="senha" autocomplete="<?=$setup?'new-password':'current-password'?>" <?=$setup?'minlength="12"':''?>></label>
+<label>Senha<?=$setup?' · mínimo de 8 caracteres':''?><input type="password" required name="senha" autocomplete="<?=$setup?'new-password':'current-password'?>" <?=$setup?'minlength="8"':''?>></label>
 <?php if ($setup): ?><label>Repita a senha<input type="password" required name="confirmar" autocomplete="new-password"></label><?php endif ?>
 <button class="primary"><?=$setup?'Criar conta e entrar':'Entrar na central'?> →</button>
 </form></section></div>

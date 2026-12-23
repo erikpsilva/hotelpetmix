@@ -61,6 +61,14 @@ function holdAddress(array $plan, ?array $order): void
     $password=field('senha');
     ensure(strlen($password)>=12 && strlen($password)<=72 && $password===field('confirmacao'),
         'As senhas devem ser iguais e ter entre 12 e 72 bytes.');
+    if (!hpmLocal() && asaasAmbienteAtivo($prefs)==='homologacao') {
+        // Serializa as reservas de teste antes de oferecer o pagamento.
+        checkoutQuery("SELECT id FROM planos WHERE codigo='completo' FOR UPDATE")->fetchColumn();
+        $testes=checkoutQuery("SELECT id FROM contratacoes WHERE sessao LIKE 'test%' AND sessao<>?
+            AND ((hotel_id IS NOT NULL AND criado_em>=NOW()-INTERVAL 24 HOUR)
+            OR (hotel_id IS NULL AND expira>NOW())) LIMIT 5 FOR UPDATE",[$sessionKey])->fetchAll();
+        ensure(count($testes)<5,'Limite de hotéis de teste atingido. Tente mais tarde ou cancele um pedido em aberto.');
+    }
     $values=[$slug,field('hotel'),field('responsavel'),$email,$phone,$cpf,password_hash($password,PASSWORD_DEFAULT),$plan['id'],$plan['mensalidade'],$sessionKey];
     $prazo=(int)$prefs['prazo'];
     $set="subdominio=?,hotel=?,responsavel=?,email=?,telefone=?,cpf=?,senha_hash=?,plano_id=?,valor=?,estado='aguardando',expira=NOW()+INTERVAL $prazo MINUTE";

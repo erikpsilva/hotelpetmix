@@ -34,7 +34,7 @@ else:
         <small><?=$asaasLigado?'Asaas selecionado. Confira abaixo o ambiente e a disponibilidade.':'Desligado. Escolha Asaas em “Provedor de pagamento” abaixo e salve.'?></small></div>
         <span class="pref-badge pref-badge-<?=$ambAtivo?>"><?=h(ASAAS_AMBIENTES[$ambAtivo]['nome'])?></span></div>
         <?php if ($ambAtivo==='homologacao' && !hpmLocal()): ?>
-        <p>Sandbox restrito à central. Use dados fictícios e um subdomínio iniciado por teste-.</p>
+        <p>O Sandbox permite simular compras sem login. Pagamentos aprovados criam hotéis de teste na KingHost, com banco e painel próprios. Limite de 5 pedidos entre reservas abertas e hotéis criados nas últimas 24 horas. Use dados fictícios.</p>
         <?php if ($asaasLigado && strlen(asaasConfig($ambAtivo)['webhook_token']??'')>=16): ?><a href="<?=h(BASE_URL)?>/contratar">Testar contratação</a><?php else: ?><p>Configure a chave e o webhook do sandbox para testar.</p><?php endif ?>
         <?php elseif (!empty($prefs['pausa'])): ?><p>As novas contratações estão pausadas em Manutenção e migrações.</p><?php endif ?>
         <div class="pref-amb">

@@ -2,11 +2,16 @@ const slug=document.querySelector('[name=subdominio]');
 if(slug){
  const name=document.querySelector('[name=hotel]');
  const message=document.querySelector('#available');
+ const sandbox=slug.hasAttribute('data-sandbox');
  let manual=!!slug.value, timer;
  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,63);
  function check(){
   clearTimeout(timer);
   const value=slug.value;
+  if(sandbox && value && !/^teste-[a-z0-9]/.test(value)){
+   message.textContent='Comece com teste- e acrescente o nome do hotel.';
+   return;
+  }
   message.textContent=value?'Consultando endereço…':'Digite um endereço.';
   if(!value)return;
   timer=setTimeout(async()=>{
@@ -17,7 +22,7 @@ if(slug){
    }catch{message.textContent='Vamos conferir o endereço ao continuar.'}
   },320);
  }
- name.oninput=()=>{if(!manual){slug.value=normalize(name.value);check()}};
+ name.oninput=()=>{if(!manual){const v=normalize(name.value);slug.value=sandbox && v && !v.startsWith('teste-')?('teste-'+v).slice(0,63):v;check()}};
  slug.oninput=()=>{slug.value=normalize(slug.value);manual=!!slug.value;check()};
  if(slug.value)check();
 }

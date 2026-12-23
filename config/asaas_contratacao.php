@@ -237,12 +237,22 @@ function asaasValidarCobranca(array $order, array $payment): void
     }
 }
 
+// O prefixo não hexadecimal é definido pelo servidor, nunca pelo formulário.
+function sandboxPublico(array $order): bool
+{
+    return ($order['asaas_ambiente']??null)==='homologacao' && str_starts_with($order['sessao']??'', 'demo');
+}
+
 // Primeira cobrança paga: cria hotel pendente, assinatura ativa e pagamento confirmado; a fila implanta o banco.
 // Exige transação aberta com o pedido bloqueado (SELECT ... FOR UPDATE).
 function asaasConcluir(PDO $db, array $order, array $cobranca): void
 {
     if ($order['hotel_id']) return;
     asaasValidarCobranca($order, $cobranca);
+    if (sandboxPublico($order)) {
+        asaasSql($db, "UPDATE contratacoes SET estado='pronta',senha_hash=NULL,pix_qr=NULL,proxima_tentativa=NULL WHERE id=?",[$order['id']]);
+        return;
+    }
     $provedor = asaasProvedor((string)$order['asaas_ambiente']);
     $valor = number_format((float)$cobranca['value'], 2, '.', '');
     $vencimento = $cobranca['dueDate'] ?? date('Y-m-d');
@@ -274,7 +284,7 @@ function asaasLimparExpirados(PDO $db): void
             if ($order) {
                 $amb = (string)$order['asaas_ambiente'];
                 $cobranca = $order['asaas_cobranca'] ? asaas($amb, 'GET', '/payments/' . rawurlencode($order['asaas_cobranca'])) : null;
-                if ($cobranca && asaasPago((string)$cobranca['status'])) {
+                if (!sandboxPublico($order) && $cobranca && asaasPago((string)$cobranca['status'])) {
                     asaasConcluir($db, $order, $cobranca);
                 } else {
                     asaasCancelarAssinatura($amb, $order['asaas_assinatura']);

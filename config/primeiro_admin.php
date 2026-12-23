@@ -29,8 +29,8 @@ function criarPrimeiroAdmin(PDO $db, string $nome, string $email, string $cpf, #
                 }
             }
         }
-        if (strlen($senha) < 12 || strlen($senha) > 72 || trim($senha) !== $senha || str_contains($senha, "\0")) {
-            throw new DomainException('Use uma senha de 12 a 72 bytes, sem espaços nas extremidades.');
+        if (mb_strlen($senha) < 8 || strlen($senha) > 72 || trim($senha) !== $senha || str_contains($senha, "\0")) {
+            throw new DomainException('Use uma senha com pelo menos 8 caracteres e no máximo 72 bytes, sem espaços nas extremidades.');
         }
         $insert = $db->prepare("INSERT INTO admin_usuarios(nome_completo,email,cpf,senha,nivel_acesso) VALUES (?,?,?,?,'admin')");
         $insert->execute([$nome, $email, $cpf === '' ? null : $cpf, password_hash($senha, PASSWORD_DEFAULT)]);

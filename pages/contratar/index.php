@@ -23,17 +23,13 @@ $plan=$requested===''?reset($offers):($offers[$requested]??false);
 $simulation=$local && !$prefs['pausa'] && !empty($catalog['completo']['pagamento_demo']) && (bool)$offers;
 // Com o Asaas configurado (credenciais + provedor Asaas na central), a cobrança real substitui a demo.
 $sandbox = !hpmLocal() && asaasAmbienteAtivo($prefs)==='homologacao';
-if ($sandbox) {
-    // Na hospedagem, somente a central autenticada pode iniciar testes.
-    $adminTeste = ($_SESSION['usuario']['hotel'] ?? null)===''
-        && time()-($_SESSION['central_atividade']??0)<(int)$prefs['sessao']*60
-        && checkoutQuery("SELECT id FROM admin_usuarios WHERE id=? AND ativo=1 AND excluido_em IS NULL AND nivel_acesso='admin'",[$_SESSION['usuario']['id']??0])->fetchColumn();
-    if ($adminTeste) $prefs['pausa']=0;
-}
-$online=(bool)$offers && (!$sandbox || $adminTeste) && asaasDisponivel($prefs);
+if ($sandbox) $prefs['pausa']=0; // A pausa das vendas reais continua gravada.
+$online=(bool)$offers && asaasDisponivel($prefs);
 if ($online) $simulation=false;
 $_SESSION['checkout']??=['key'=>bin2hex(random_bytes(32)),'csrf'=>bin2hex(random_bytes(32))];
 $sessionKey=hash('sha256',($sandbox?'sandbox-':'').$_SESSION['checkout']['key']);
+// Separa o fluxo completo dos testes antigos que terminavam no pagamento.
+if ($sandbox) $sessionKey='test'.substr($sessionKey,4);
 $csrf=hash_hmac('sha256',asaasAmbienteAtivo($prefs),$_SESSION['checkout']['csrf']);
 $url=BASE_URL.'/contratar';
 function out(mixed $s):string { return htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
@@ -49,7 +45,7 @@ if (isset($_GET['verificar']) && ($simulation || $online)) {
     header('Content-Type: application/json');
     $slug=strtolower((string)$_GET['verificar']);
     try {
-        $livre=freeSlug($slug) && (hpmLocal() || kingDisponivel($slug,asaasAmbienteAtivo($prefs)));
+        $livre=freeSlug($slug) && (hpmLocal() || ($sandbox ? kingPermitido($slug,'homologacao') : kingDisponivel($slug,asaasAmbienteAtivo($prefs))));
         echo json_encode(['livre'=>$livre]);
     } catch (Throwable $e) {
         http_response_code(503);
@@ -116,7 +112,7 @@ if (isset($_GET['status'])) {
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/contratar/style.css">
 <script defer src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script defer src="<?=BASE_URL?>/scripts/senha.js"></script>
-<script defer src="<?=BASE_URL?>/pages/contratar/checkout.js"></script>
+<script defer src="<?=BASE_URL?>/pages/contratar/checkout.js?v=<?=filemtime(__DIR__.'/checkout.js')?>"></script>
 </head><body>
 <header><a href="<?=BASE_URL?>/"><img src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix"></a><a href="<?=BASE_URL?>/">← Voltar ao site</a></header>
 <main>
@@ -131,7 +127,7 @@ if (isset($_GET['status'])) {
 <ol><?php foreach (['Cadastro','Pagamento','Acesso'] as $i=>$label): ?>
 <li class="<?=$step>=$i+1?'on':''?>" <?=$step===$i+1?'aria-current="step"':''?>><b><?=$i+1?></b><?=$label?></li>
 <?php endforeach ?></ol>
-<?php if ($sandbox && $online): ?><p class="notice"><strong>Sandbox do Asaas</strong> · Use somente dados fictícios. Nenhum valor real será cobrado.</p><?php endif ?>
+<?php if ($sandbox && $online): ?><p class="notice"><strong>Sandbox do Asaas</strong> · Use somente dados fictícios. Nenhum valor real será cobrado. Após a aprovação, você receberá acesso ao painel de um hotel de teste.</p><?php endif ?>
 <?php if ($error): ?><p role="alert"><?=out($error)?></p><?php endif ?>
 <?php if (!$simulation && !$online && ($step!==3 || !$local)): ?>
 <h1>Contratação indisponível</h1><p><?=$prefs['pausa']?out($prefs['mensagem']):($local && $plan?'Ative o pagamento demo na central em Pagamentos para testar a contratação.':'O pagamento online ainda não está habilitado neste ambiente.')?></p>
@@ -148,8 +144,8 @@ if (isset($_GET['status'])) {
 <?php endforeach ?>
 </fieldset>
 <label>Nome do hotel<input required name="hotel" maxlength="150" minlength="2" placeholder="Quintal Feliz" value="<?=saved('hotel')?>"></label>
-<label>Endereço do site (URL)<div class="domain"><input name="subdominio" required maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz" value="<?=saved('subdominio')?>"><span>.hotelpetmix.com.br</span></div></label>
-<small id="available" aria-live="polite">Use letras sem acento, números e hífens internos.</small>
+<label>Endereço do site (URL)<div class="domain"><input name="subdominio" <?=$sandbox?'data-sandbox':''?> required maxlength="63" pattern="[a-z0-9][a-z0-9\-]*" placeholder="quintalfeliz" value="<?=saved('subdominio')?>"><span>.hotelpetmix.com.br</span></div></label>
+<small id="available" aria-live="polite"><?=$sandbox?'No Sandbox, o endereço deve começar com teste-.':'Use letras sem acento, números e hífens internos.'?></small>
 <h3>Acesso do responsável</h3>
 <label>Nome completo<input name="responsavel" required maxlength="150" autocomplete="name" value="<?=saved('responsavel')?>"></label>
 <div class="pair">

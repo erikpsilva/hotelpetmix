@@ -19,10 +19,10 @@ $valor=fn(string $campo,string $coluna)=>$error ? field($campo) : (string)($eu[$
 </div>
 <h2>Trocar senha <small>(opcional)</small></h2>
 <div class="pref-grid">
-<label>Nova senha<input type="password" name="nova_senha" minlength="12" maxlength="72" autocomplete="new-password"></label>
-<label>Repita a nova senha<input type="password" name="confirmar_senha" minlength="12" maxlength="72" autocomplete="new-password"></label>
+<label>Nova senha<input type="password" name="nova_senha" minlength="8" maxlength="72" autocomplete="new-password"></label>
+<label>Repita a nova senha<input type="password" name="confirmar_senha" minlength="8" maxlength="72" autocomplete="new-password"></label>
 </div>
-<small>Deixe em branco para manter a senha atual. A nova senha precisa ter de 12 a 72 caracteres.</small>
+<small>Deixe em branco para manter a senha atual. A nova senha precisa ter pelo menos 8 caracteres e no máximo 72 bytes.</small>
 <div class="pref-actions meus-dados-confirmar">
 <label>Senha atual, para confirmar<input type="password" name="senha_atual" required autocomplete="current-password"></label>
 <button class="primary">Salvar meus dados</button>

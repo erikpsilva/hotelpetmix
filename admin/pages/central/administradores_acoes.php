@@ -22,8 +22,8 @@ function dadosAdministrador(int $ignorar): array
 function senhaNova(string $campo,string $confirmacao): string
 {
     $senha=(string)($_POST[$campo]??'');
-    ensure(strlen($senha)>=12 && strlen($senha)<=72 && trim($senha)===$senha && !str_contains($senha,"\0"),
-        'Use uma senha de 12 a 72 bytes, sem espaços nas extremidades.');
+    ensure(mb_strlen($senha)>=8 && strlen($senha)<=72 && trim($senha)===$senha && !str_contains($senha,"\0"),
+        'Use uma senha com pelo menos 8 caracteres e no máximo 72 bytes, sem espaços nas extremidades.');
     ensure(hash_equals($senha,(string)($_POST[$confirmacao]??'')),'As senhas não conferem.');
     return password_hash($senha,PASSWORD_DEFAULT);
 }
