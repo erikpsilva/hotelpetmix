@@ -31,8 +31,12 @@ else:
         <?php $ambAtivo=asaasAmbienteAtivo($prefs); $credenciais=asaasCredenciais(); $asaasLigado=$prefs['gateway']==='Asaas'; ?>
         <div class="pref-asaas">
         <div class="pref-asaas-top"><div><b>Asaas · Pix e cartão</b>
-        <small><?=$asaasLigado?'Ligado. O site cobra no ambiente marcado como “Em uso”.':'Desligado. Escolha Asaas em “Provedor de pagamento” abaixo e salve.'?></small></div>
+        <small><?=$asaasLigado?'Asaas selecionado. Confira abaixo o ambiente e a disponibilidade.':'Desligado. Escolha Asaas em “Provedor de pagamento” abaixo e salve.'?></small></div>
         <span class="pref-badge pref-badge-<?=$ambAtivo?>"><?=h(ASAAS_AMBIENTES[$ambAtivo]['nome'])?></span></div>
+        <?php if ($ambAtivo==='homologacao' && !hpmLocal()): ?>
+        <p>Sandbox restrito à central. Use dados fictícios e um subdomínio iniciado por teste-.</p>
+        <?php if ($asaasLigado && strlen(asaasConfig($ambAtivo)['webhook_token']??'')>=16): ?><a href="<?=h(BASE_URL)?>/contratar">Testar contratação</a><?php else: ?><p>Configure a chave e o webhook do sandbox para testar.</p><?php endif ?>
+        <?php elseif (!empty($prefs['pausa'])): ?><p>As novas contratações estão pausadas em Manutenção e migrações.</p><?php endif ?>
         <div class="pref-amb">
         <?php foreach (ASAAS_AMBIENTES as $chave=>$info): $c=$credenciais[$chave]; $ok=$c['key']!==''; ?>
         <form method="post" class="pref-amb-item<?=$chave===$ambAtivo?' on':''?>"><?php fields('asaas_ambiente') ?>
@@ -42,12 +46,12 @@ else:
         <li class="<?=$ok?'ok':'falta'?>"><i class="fa-solid fa-<?=$ok?'circle-check':'circle-xmark'?>"></i> Chave de API · <?=$ok?'configurada':h($c['erro'])?></li>
         <li class="<?=strlen($c['webhook_token'])>=16?'ok':'falta'?>"><i class="fa-solid fa-<?=strlen($c['webhook_token'])>=16?'circle-check':'circle-xmark'?>"></i> Token do webhook · <?=strlen($c['webhook_token'])>=16?'configurado':'não cadastrado'?></li>
         </ul>
-        <?php if ($chave===$ambAtivo): ?><em><i class="fa-solid fa-check"></i> Em uso</em>
-        <?php else: ?><button name="ambiente" value="<?=$chave?>" <?=$chave==='producao'?'data-confirmar="Ativar a produção?" data-texto="As próximas contratações serão cobradas de verdade no cartão e no Pix." data-acao="Ativar produção"':''?> <?=$chave==='producao'&&!$ok?'disabled':''?>>Usar <?=h(mb_strtolower($info['nome']))?></button><?php endif ?>
+        <?php if ($chave===$ambAtivo): ?><em><i class="fa-solid fa-check"></i> <?=$chave==='homologacao'?'Sandbox ativo':'Produção ativa'?></em>
+        <?php else: ?><button name="ambiente" value="<?=$chave?>" <?=$chave==='producao'?'data-confirmar="Ativar a produção?" data-texto="As próximas contratações serão cobradas de verdade no cartão e no Pix." data-acao="Ativar produção"':''?> <?=$chave==='producao'&&(!$ok||strlen($c['webhook_token'])<16)?'disabled':''?>><?=$chave==='homologacao'?'Ativar sandbox':'Desativar sandbox e usar produção'?></button><?php endif ?>
         </form>
         <?php endforeach ?>
         </div>
-        <small>As chaves ficam só no servidor, em <code>hotelpetmix-runtime/secrets/asaas.json</code>, nunca no painel ou no Git. Webhook nas duas contas do Asaas: <code>https://hotelpetmix.com.br/asaas/webhook</code>. Pedidos já iniciados terminam no ambiente em que começaram.</small>
+        <small>As chaves ficam só no servidor, em <code>hotelpetmix-runtime/secrets/asaas.json</code>, nunca no painel ou no Git. Webhook nas duas contas do Asaas: <code>https://hotelpetmix.com.br/asaas/webhook</code>. A seleção vale para novas assinaturas e carteiras. Sem credenciais próprias do ambiente selecionado, o hotel fica sem pagamentos online. Os saldos são separados.</small>
         </div>
         <div class="pref-info"><b>Cobrança manual</b><a href="<?=h(linkTo('pagamentos'))?>">Abrir pagamentos →</a></div>
         <?php if (pagamentoDemoLocal()): ?>

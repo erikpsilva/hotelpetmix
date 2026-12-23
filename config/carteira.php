@@ -11,16 +11,27 @@ function contaHotel(): array {
         && ($_SERVER['HTTP_HOST']??'')==='127.0.0.1:8764';
     $file=hpmRuntimeDir()."/secrets/recebimentos/$hotelKey.json";
     if (!$demo && is_file($file)) {
-        $cfg=json_decode(file_get_contents($file),true);
-        $mode=$cfg['ambiente']??'';
-        if (isset(ASAAS_AMBIENTES[$mode]) && ($mode!=='producao'||PHP_SAPI==='cli'||(!$local && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off'))
-            && str_starts_with($cfg['api_key']??'',ASAAS_AMBIENTES[$mode]['prefixo'])) {
-            return ['modo'=>$mode,'key'=>$cfg['api_key'],'wallet'=>$cfg['wallet_plataforma']??null,'saques'=>($cfg['saques']??false)===true && !empty($cfg['wallet_plataforma'])];
-        }
-        return ['modo'=>'offline'];
+        $settings = getDbConnection(true)->query("SELECT valores FROM configuracoes WHERE grupo='asaas'")->fetchColumn();
+        $mode = json_decode($settings ?: '{}', true)['ambiente'] ?? 'homologacao';
+        return credenciaisCarteira(json_decode(file_get_contents($file),true) ?: [], $mode);
     }
     return ['modo'=>$local?'demo':'offline','saques'=>$local];
 }
+function credenciaisCarteira(array $file, string $mode): array {
+    $offline = ['modo'=>'offline','saques'=>false];
+    if (!isset(ASAAS_AMBIENTES[$mode])) return $offline;
+    $cfg = $file[$mode] ?? (($file['ambiente'] ?? '') === $mode ? $file : []);
+    $key = $cfg['api_key'] ?? '';
+    if (!is_string($key) || strlen($key)<20 || !str_starts_with($key, ASAAS_AMBIENTES[$mode]['prefixo'])) return $offline;
+    if ($mode==='producao' && PHP_SAPI!=='cli' && (hpmLocal() || empty($_SERVER['HTTPS']) || $_SERVER['HTTPS']==='off')) return $offline;
+    foreach (asaasCredenciais() as $central) {
+        if (hash_equals($central['key'], $key)) return $offline;
+    }
+    $wallet = $cfg['wallet_plataforma'] ?? null;
+    return ['modo'=>$mode,'key'=>$key,'wallet'=>$wallet,'webhook_token'=>$cfg['webhook_token']??'',
+        'saques'=>($cfg['saques']??false)===true && !empty($wallet)];
+}
+
 function apiHotel(string $path,?array $data=null): array {
     global $conta;
     ensure(isset($conta['key']),'Conta do estabelecimento indisponível.');

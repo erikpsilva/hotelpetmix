@@ -1,6 +1,4 @@
 {
-  "ambiente": "homologacao",
-  "api_key": "",
-  "saques": false,
-  "wallet_plataforma": ""
+  "homologacao": {"api_key":"","webhook_token":"","saques":false,"wallet_plataforma":""},
+  "producao": {"api_key":"","webhook_token":"","saques":false,"wallet_plataforma":""}
 }

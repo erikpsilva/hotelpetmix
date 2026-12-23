@@ -45,6 +45,9 @@ function holdAddress(array $plan, ?array $order): void
     global $sessionKey,$prefs;
     ensure(!$order || !$order['hotel_id'],'Este pedido já foi pago.');
     $slug=strtolower(field('subdominio'));
+    if (!hpmLocal() && asaasAmbienteAtivo($prefs)==='homologacao') {
+        ensure(str_starts_with($slug,'teste-'),'Use um endereço iniciado por teste- no sandbox.');
+    }
     $cpf=preg_replace('/\D/','',field('cpf'));
     $phone=preg_replace('/\D/','',field('telefone'));
     $email=mb_strtolower(field('email'));
@@ -95,6 +98,9 @@ function handleCheckout(string $action): void
     ensure(hash_equals($csrf,field('csrf')),'Sessão expirada. Atualize a página.');
     $db->beginTransaction();
     $order=checkoutQuery('SELECT *, expira<=NOW() vencido FROM contratacoes WHERE sessao=? FOR UPDATE',[$sessionKey])->fetch()?:null;
+    if (!empty($order['asaas_ambiente']) && !$order['hotel_id']) {
+        ensure($order['asaas_ambiente']===asaasAmbienteAtivo($GLOBALS['prefs']), 'O ambiente de pagamento mudou. Confira o pedido.');
+    }
     if ($action==='dados') {
         ensure(!$order || (int)field('pedido')===$order['id'],'Atualize a página para retomar o pedido.');
         ensure($plan && field('plano')===$plan['codigo'],'Escolha um plano disponível.');
@@ -120,7 +126,7 @@ function handleCheckout(string $action): void
             else throw new DomainException('Operação inválida.');
         } elseif ($action==='retomar' && $order['estado']==='falha') {
             checkoutQuery("UPDATE contratacoes SET estado='paga',proxima_tentativa=NOW(),tentativas=0 WHERE id=?",[$order['id']]);
-        } elseif ($action==='novo' && $order['estado']==='pronta') {
+        } elseif ($action==='novo' && ($order['estado']==='pronta' || (!hpmLocal() && $order['asaas_ambiente']==='homologacao' && asaasAmbienteAtivo($GLOBALS['prefs'])==='homologacao'))) {
             unset($_SESSION['checkout']);
         }
     }

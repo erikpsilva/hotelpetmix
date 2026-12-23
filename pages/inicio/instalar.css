@@ -1,5 +1,5 @@
 .sales #instalar { display: none; }
-@media (max-width: 900px) and (display-mode: browser), (pointer: coarse) and (display-mode: browser) {
+@media (pointer: coarse) {
     .sales #instalar:not([hidden]) {
         display: flex;
         align-items: center;
@@ -13,6 +13,8 @@
         font-size: 15px;
         font-weight: 700;
     }
+    .sales #instalar:disabled { cursor: default; background: #e7f7f1; color: #053f40; opacity: 1; }
+    .sales #instalar:disabled i { color: #05775e; }
     #instalar i { color: #ffb45e; }
 }
 .sales #ajuda-instalar {

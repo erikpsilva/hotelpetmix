@@ -2,7 +2,7 @@
 declare(strict_types=1);
 if (!defined('ROOT') || !isset($db)) exit;
 if (session_status()!==PHP_SESSION_ACTIVE) session_start();
-$token=$_SESSION['hotel_token']??=bin2hex(random_bytes(32));
+$token=hash_hmac('sha256', $hotelKey.'|'.$conta['modo'], $_SESSION['hotel_token']??=bin2hex(random_bytes(32)));
 $write=$demo;
 if (!$demo) {
     $user=rows('SELECT nivel_acesso FROM admin_usuarios WHERE id=?',[$_SESSION['usuario']['id']])[0]??null;

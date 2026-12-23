@@ -81,7 +81,7 @@ function saveCentral(string $action): string
             ensure(isset(ASAAS_AMBIENTES[$novo]),'Ambiente inválido.');
             $nome=ASAAS_AMBIENTES[$novo]['nome'];
             // Voltar para homologação é sempre permitido; produção exige a chave de produção válida.
-            ensure($novo==='homologacao' || asaasConfig($novo)!==null,"Cadastre a chave de $nome no servidor antes de ativar.");
+            ensure($novo==='homologacao' || strlen(asaasConfig($novo)['webhook_token']??'')>=16,"Configure a chave e o webhook de $nome antes de ativar.");
             queryCentral("INSERT INTO configuracoes(grupo,valores) VALUES ('asaas',?) ON DUPLICATE KEY UPDATE valores=VALUES(valores)",
                 [json_encode(['ambiente'=>$novo],JSON_THROW_ON_ERROR)]);
             recordAction($action,0,"Asaas em $nome");

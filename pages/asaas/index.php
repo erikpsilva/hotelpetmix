@@ -6,7 +6,7 @@ declare(strict_types=1);
 // O token recebido identifica o ambiente: um evento de homologação nunca vira pagamento de produção.
 // Eventos usados: PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_REFUNDED.
 
-if (!defined('ROOT') || $subdomain !== null || ($route[1] ?? '') !== 'webhook') {
+if (!defined('ROOT') || $subdomain !== null || !in_array($route[1] ?? '', ['webhook','carteira'], true)) {
     http_response_code(404);
     exit;
 }
@@ -27,6 +27,10 @@ function registrarEvento(PDO $db, int $pagamento, string $provedor, string $even
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') webhookResposta(405, 'Use POST.');
 $recebido = (string)($_SERVER['HTTP_ASAAS_ACCESS_TOKEN'] ?? '');
+if ($route[1] === 'carteira') {
+    require __DIR__.'/carteira.php';
+    exit;
+}
 $amb = null;
 $configurado = false;
 foreach (array_keys(ASAAS_AMBIENTES) as $ambiente) {
@@ -34,6 +38,9 @@ foreach (array_keys(ASAAS_AMBIENTES) as $ambiente) {
     if (!$config || strlen($config['webhook_token']) < 16) continue;
     $configurado = true;
     if (hash_equals($config['webhook_token'], $recebido)) $amb = $ambiente;
+}
+if ($amb && $recebido === (asaasConfig($amb === 'producao' ? 'homologacao' : 'producao')['webhook_token'] ?? '')) {
+    webhookResposta(503, 'Use tokens distintos por ambiente.');
 }
 if (!$configurado) webhookResposta(503, 'Webhook não configurado.');
 if (!$amb) webhookResposta(401, 'Token inválido.');
@@ -51,6 +58,10 @@ if (!in_array($tipo, ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED', 'PAYMENT_OVERDUE'
 
 $db = getDbConnection();
 try {
+    $id = $cobranca['id'];
+    if (!is_string($id) || !preg_match('/^pay_[a-zA-Z0-9_-]+$/D', $id)) webhookResposta(400, 'Cobrança inválida.');
+    $cobranca = asaas($amb, 'GET', '/payments/' . rawurlencode($id));
+    if (($cobranca['id'] ?? null) !== $id) webhookResposta(502, 'Cobrança divergente.');
     $db->beginTransaction();
     $pagamento = asaasSql($db, 'SELECT * FROM pagamentos WHERE provedor=? AND referencia=? FOR UPDATE',
         [$provedor, $cobranca['id']])->fetch();
@@ -60,12 +71,12 @@ try {
         webhookResposta(200, 'Evento já processado.');
     }
     $assinatura = !empty($cobranca['subscription'])
-        ? asaasSql($db, 'SELECT * FROM assinaturas WHERE referencia_externa=? FOR UPDATE', [$cobranca['subscription']])->fetch()
+        ? asaasSql($db, 'SELECT a.* FROM assinaturas a JOIN contratacoes c ON c.hotel_id=a.hotel_id AND c.asaas_assinatura=a.referencia_externa WHERE a.referencia_externa=? AND c.asaas_ambiente=? AND c.asaas_cliente=? FOR UPDATE', [$cobranca['subscription'], $amb, $cobranca['customer'] ?? ''])->fetch()
         : null;
 
     if ($tipo === 'PAYMENT_CONFIRMED' || $tipo === 'PAYMENT_RECEIVED') {
         // Confirma pelo próprio Asaas antes de liberar algo (não confia só no corpo recebido).
-        $cobranca = asaas($amb, 'GET', '/payments/' . rawurlencode($cobranca['id']));
+
         if (!asaasPago((string)$cobranca['status'])) {
             $db->commit();
             webhookResposta(200, 'Cobrança ainda não paga.');
@@ -83,6 +94,7 @@ try {
             }
             registrarEvento($db, (int)$pagamento['id'], $provedor, $eventoId);
         } elseif ($assinatura && $assinatura['estado'] !== 'cancelada') {
+            if (number_format((float)$cobranca['value'], 2, '.', '') !== number_format((float)$assinatura['valor_mensal'], 2, '.', '')) throw new DomainException('Valor de renovação divergente.');
             // Renovação mensal: registra o recebimento e avança o vencimento.
             $vencimento = $cobranca['dueDate'] ?? date('Y-m-d');
             asaasSql($db, "INSERT INTO pagamentos(assinatura_id,provedor,referencia,valor,competencia,estado,confirmado_em)
@@ -94,10 +106,10 @@ try {
                 [$vencimento, $assinatura['id']]);
         }
     } elseif ($tipo === 'PAYMENT_OVERDUE') {
-        if ($assinatura && $assinatura['estado'] === 'ativa') {
+        if (($cobranca['status'] ?? '') === 'OVERDUE' && $assinatura && $assinatura['estado'] === 'ativa') {
             asaasSql($db, "UPDATE assinaturas SET estado='atrasada' WHERE id=?", [$assinatura['id']]);
         }
-    } elseif ($tipo === 'PAYMENT_REFUNDED' && $pagamento && $pagamento['estado'] === 'confirmado') {
+    } elseif ($tipo === 'PAYMENT_REFUNDED' && ($cobranca['status'] ?? '') === 'REFUNDED' && $pagamento && $pagamento['estado'] === 'confirmado') {
         // Estorno feito no Asaas: registra, sem suspender o hotel automaticamente (mesma regra do estorno manual).
         asaasSql($db, "UPDATE pagamentos SET estado='estornado',estornado_em=NOW() WHERE id=?", [$pagamento['id']]);
         registrarEvento($db, (int)$pagamento['id'], $provedor, $eventoId);

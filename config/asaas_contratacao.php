@@ -16,7 +16,8 @@ function asaasAmbienteAtivo(array $prefs): string
 
 function asaasDisponivel(array $prefs): bool
 {
-    return asaasConfig(asaasAmbienteAtivo($prefs)) !== null && ($prefs['gateway'] ?? '') === 'Asaas' && empty($prefs['pausa']);
+    $config = asaasConfig(asaasAmbienteAtivo($prefs));
+    return $config !== null && strlen($config['webhook_token']) >= 16 && ($prefs['gateway'] ?? '') === 'Asaas' && empty($prefs['pausa']);
 }
 
 function asaasSql(PDO $db, string $sql, array $params = []): PDOStatement
@@ -189,11 +190,28 @@ function asaasConsultarPix(PDO $db, array $order): bool
     return true;
 }
 
+function asaasValidarCobranca(array $order, array $payment): void
+{
+    foreach (['asaas_cliente'=>'customer', 'asaas_assinatura'=>'subscription', 'asaas_cobranca'=>'id'] as $campo=>$atributo) {
+        if (empty($order[$campo]) || $order[$campo] !== ($payment[$atributo] ?? null)) {
+            throw new DomainException('Cobrança não corresponde à contratação.');
+        }
+    }
+    if (!asaasPago($payment['status'] ?? '') || !is_numeric($payment['value'] ?? null)
+        || number_format((float)$payment['value'], 2, '.', '') !== number_format((float)$order['valor'], 2, '.', '')
+        || ($payment['billingType'] ?? '') !== match ($order['forma']) {
+            'pix'=>'PIX', 'cartao'=>'CREDIT_CARD', default=>null,
+        }) {
+        throw new DomainException('Confira o pagamento antes de liberar o hotel.');
+    }
+}
+
 // Primeira cobrança paga: cria hotel pendente, assinatura ativa e pagamento confirmado; a fila implanta o banco.
 // Exige transação aberta com o pedido bloqueado (SELECT ... FOR UPDATE).
 function asaasConcluir(PDO $db, array $order, array $cobranca): void
 {
     if ($order['hotel_id']) return;
+    asaasValidarCobranca($order, $cobranca);
     $provedor = asaasProvedor((string)$order['asaas_ambiente']);
     $valor = number_format((float)$cobranca['value'], 2, '.', '');
     $vencimento = $cobranca['dueDate'] ?? date('Y-m-d');

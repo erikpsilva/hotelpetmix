@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__.'/008_loja.php';
+require_once __DIR__.'/../config/db_environment.php';
 function instalarEstrutura(PDO $db): void
 {
     [$tables, $triggers] = explode('DELIMITER $$', file_get_contents(__DIR__ . '/hotel.sql'));
@@ -41,9 +42,16 @@ function provisionar(PDO $db, int $hotelId, string $secrets): void
             FROM contratacoes c JOIN pagamentos p ON p.id=c.pagamento_id
             JOIN assinaturas a ON a.id=p.assinatura_id
             WHERE c.hotel_id=? AND a.hotel_id=c.hotel_id AND a.estado='ativa' AND p.estado='confirmado'
-            AND p.valor=c.valor AND p.provedor='simulado' AND c.estado IN ('paga','falha')");
+            AND p.valor=c.valor AND (p.provedor='simulado'
+                OR (p.referencia=c.asaas_cobranca AND a.referencia_externa=c.asaas_assinatura
+                    AND ((p.provedor='asaas' AND c.asaas_ambiente='producao')
+                      OR (p.provedor='asaas-homologacao' AND c.asaas_ambiente='homologacao'))))
+            AND c.estado IN ('paga','falha')");
         $ownerQuery->execute([$hotelId]);
         $owner=$ownerQuery->fetch(PDO::FETCH_ASSOC);
+        if ($owner && !hpmLocal() && $db->query("SELECT 1 FROM contratacoes WHERE hotel_id=$hotelId AND asaas_ambiente='homologacao'")->fetchColumn()) {
+            throw new RuntimeException('Pedido de sandbox não ativa hotel em produção.');
+        }
         if (!$owner && $db->query("SELECT id FROM contratacoes WHERE hotel_id=$hotelId AND estado<>'pronta'")->fetchColumn()) {
             throw new RuntimeException('Pagamento da contratação indisponível.');
         }

@@ -21,11 +21,19 @@ $requested=field('plano') ?: (is_string($_GET['plano']??null)?$_GET['plano']:'')
 $plan=$requested===''?reset($offers):($offers[$requested]??false);
 $simulation=$local && !$prefs['pausa'] && !empty($catalog['completo']['pagamento_demo']) && (bool)$offers;
 // Com o Asaas configurado (credenciais + provedor Asaas na central), a cobrança real substitui a demo.
-$online=(bool)$offers && asaasDisponivel($prefs);
+$sandbox = !hpmLocal() && asaasAmbienteAtivo($prefs)==='homologacao';
+if ($sandbox) {
+    // Na hospedagem, somente a central autenticada pode iniciar testes.
+    $adminTeste = ($_SESSION['usuario']['hotel'] ?? null)===''
+        && time()-($_SESSION['central_atividade']??0)<(int)$prefs['sessao']*60
+        && checkoutQuery("SELECT id FROM admin_usuarios WHERE id=? AND ativo=1 AND excluido_em IS NULL AND nivel_acesso='admin'",[$_SESSION['usuario']['id']??0])->fetchColumn();
+    if ($adminTeste) $prefs['pausa']=0;
+}
+$online=(bool)$offers && (!$sandbox || $adminTeste) && asaasDisponivel($prefs);
 if ($online) $simulation=false;
 $_SESSION['checkout']??=['key'=>bin2hex(random_bytes(32)),'csrf'=>bin2hex(random_bytes(32))];
-$sessionKey=hash('sha256',$_SESSION['checkout']['key']);
-$csrf=$_SESSION['checkout']['csrf'];
+$sessionKey=hash('sha256',($sandbox?'sandbox-':'').$_SESSION['checkout']['key']);
+$csrf=hash_hmac('sha256',asaasAmbienteAtivo($prefs),$_SESSION['checkout']['csrf']);
 $url=BASE_URL.'/contratar';
 function out(mixed $s):string { return htmlspecialchars((string)$s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
 function orderForm():void {
@@ -56,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         http_response_code(422);
     }
 }
-$order=checkoutQuery('SELECT id,plano_id,estado,hotel,responsavel,cpf,email,telefone,subdominio,valor,hotel_id,expira,forma,pix_copia_cola,pix_qr FROM contratacoes
+$order=checkoutQuery('SELECT id,plano_id,estado,hotel,responsavel,cpf,email,telefone,subdominio,valor,hotel_id,expira,forma,asaas_ambiente,pix_copia_cola,pix_qr FROM contratacoes
     WHERE sessao=? AND (hotel_id IS NOT NULL OR expira>NOW())',[$sessionKey])->fetch()?:null;
 $step=!$order?1:($order['hotel_id']?3:((isset($_GET['editar'])||field('acao')==='dados')?1:2));
 if ($order && ($step!==1 || $requested==='')) {
@@ -66,6 +74,10 @@ if ($step===1 && (!$plan || !$plan['ativo'])) $plan=reset($offers);
 $price=number_format((float)($step===1 ? ($plan['mensalidade']??0) : $order['valor']),2,',','.');
 $pending=$step===3 && $order['estado']==='paga';
 // Pix aguardando: a página consulta aqui e o servidor confere a cobrança no Asaas.
+if ($order && $order['asaas_ambiente'] && $order['asaas_ambiente']!==asaasAmbienteAtivo($prefs) && !$order['hotel_id']) {
+    http_response_code(409);
+    exit('O ambiente de pagamento mudou. Consulte o suporte antes de refazer o pagamento.');
+}
 if (isset($_GET['status']) && $online && $step===2 && $order['forma']==='pix') {
     header('Content-Type: application/json');
     try {
@@ -110,6 +122,7 @@ if (isset($_GET['status'])) {
 <ol><?php foreach (['Cadastro','Pagamento','Acesso'] as $i=>$label): ?>
 <li class="<?=$step>=$i+1?'on':''?>" <?=$step===$i+1?'aria-current="step"':''?>><b><?=$i+1?></b><?=$label?></li>
 <?php endforeach ?></ol>
+<?php if ($sandbox && $online): ?><p class="notice"><strong>Sandbox do Asaas</strong> · Use somente dados fictícios. Nenhum valor real será cobrado.</p><?php endif ?>
 <?php if ($error): ?><p role="alert"><?=out($error)?></p><?php endif ?>
 <?php if (!$simulation && !$online && ($step!==3 || !$local)): ?>
 <h1>Contratação indisponível</h1><p><?=$prefs['pausa']?out($prefs['mensagem']):($local && $plan?'Ative o pagamento demo na central em Pagamentos para testar a contratação.':'O pagamento online ainda não está habilitado neste ambiente.')?></p>
@@ -150,7 +163,7 @@ if (isset($_GET['status'])) {
 <p><?=out($order['responsavel'])?><br><?=out($order['email'])?></p>
 <a href="<?=$url?>?editar=1">Editar dados</a></div>
 <div class="total"><b><?=$plan['periodo']?> · <?=$plan['meses']===1?'1 mês':$plan['meses'].' meses'?></b><strong>R$ <?=$price?></strong></div>
-<?php if (asaasAmbienteAtivo($prefs)==='homologacao'): ?><p class="notice"><i class="fa-solid fa-flask"></i> <strong>Homologação</strong> · Sandbox do Asaas. Nenhuma cobrança real será feita.</p><?php endif ?>
+<?php if (($order['asaas_ambiente']??asaasAmbienteAtivo($prefs))==='homologacao'): ?><p class="notice"><i class="fa-solid fa-flask"></i> <strong>Homologação</strong> · Sandbox do Asaas. Nenhuma cobrança real será feita.</p><?php endif ?>
 <?php if ($order['forma']==='pix' && $order['pix_copia_cola']): ?>
 <div class="pix" id="waiting" role="status">
 <?php if ($order['pix_qr']): ?><img alt="QR Code do Pix" src="data:image/png;base64,<?=out($order['pix_qr'])?>"><?php endif ?>
@@ -198,6 +211,9 @@ if (isset($_GET['status'])) {
 <button class="primary" name="acao" value="aprovar">Contratar · Simular R$ <?=$price?> →</button>
 <div class="total"><button name="acao" value="recusar">Simular recusa</button><button name="acao" value="cancelar">Cancelar pedido</button></div>
 </form>
+<?php elseif ($sandbox && $order['asaas_ambiente']==='homologacao' && $order['hotel_id']): ?>
+<h1>Pagamento de teste confirmado</h1><p>O Asaas confirmou o pagamento no sandbox. Nenhum hotel de produção será liberado.</p>
+<form method="post"><?php orderForm() ?><button class="primary" name="acao" value="novo">Novo teste</button></form>
 <?php elseif ($pending): ?>
 <h1>Estamos preparando seu hotel</h1>
 <p><?=$order['forma']?'Pagamento aprovado.':'Pagamento simulado aprovado.'?> Estamos criando seu banco de dados, o site e o acesso ao painel.</p>
