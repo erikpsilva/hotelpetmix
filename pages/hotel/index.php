@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 if (!defined('ROOT') || !isset($site)) exit;
+$example=$example??false;
 $available=array_filter($species,fn($e)=>$e['atende']);
 $offers=array_filter($services,fn($s)=>$s['ativo']);
 $cover=$photos?'?imagem='.$photos[0]['arquivo']:BASE_URL.'/images/quintal.png';
@@ -26,14 +27,20 @@ if (isset($_GET['mes'])) {
     $first = (string)$_GET['mes'].'-01';
     header('Content-Type: application/json');
     if (!validDay($first)) { http_response_code(400); exit; }
-    $counts = rows('SELECT dia, COUNT(*) total FROM pernoites WHERE especie_id=? AND dia BETWEEN ? AND LAST_DAY(?) GROUP BY dia',[$selected,$first,$first]);
+    $counts = $example ? [] : rows('SELECT dia, COUNT(*) total FROM pernoites WHERE especie_id=? AND dia BETWEEN ? AND LAST_DAY(?) GROUP BY dia',[$selected,$first,$first]);
     echo json_encode(array_column($counts,'total','dia'));
     exit;
 }
 $result='';
 $request='';
 $detail='';
-if ($selected) {
+if ($example) {
+    if (isset($species[$selected]) && validDay($start) && validDay($end) && $start>=$minEntrada && $end>$start) {
+        $days=(new DateTimeImmutable($start))->diff(new DateTimeImmutable($end))->days;
+        $result=brl($species[$selected]['diaria']*$days).' por pet';
+        $detail='Simulação de '.$days.($days===1?' diária':' diárias').' · Nenhuma reserva será criada.';
+    } elseif ($selected) $result='Confira as datas da simulação.';
+} elseif ($selected) {
     try {
         $quote=quoteStay($selected,$start,$end);
         $free=$quote['free'];
@@ -62,15 +69,16 @@ function brand(array $site): void { ?>
 <link rel="stylesheet" href="<?=BASE_URL?>/pages/hotel/site.css?v=<?=filemtime(__DIR__ . '/site.css')?>">
 </head><body id="inicio" style="--ink:<?=esc($site['cor_primaria']?:'#12483e')?>;--sun:<?=esc($site['cor_secundaria']?:'#ffb755')?>">
 <?php if ($demo || $preview): ?><div class="notice"><?=$demo?'Demonstração local':'Prévia privada'?> · <a href="<?=esc($adminUrl)?>#site">Editar no painel</a></div><?php endif ?>
+<?php if ($example): ?><div class="notice">Hotel de exemplo · Simulação sem reservas</div><?php endif ?>
 <header class="wrap"><?php brand($site) ?>
 <nav><?php if ($offers): ?><a href="#servicos">Serviços</a><?php endif ?><a href="#agenda">Disponibilidade</a><a href="#contato">Contato</a></nav>
-<a class="account" href="<?=esc($tutorUrl)?>"><i class="fa-regular fa-user"></i> Área do tutor</a><a class="btn" href="#agenda">Agendar <i class="fa-solid fa-arrow-right"></i></a></header>
+<a class="account" href="<?=esc($tutorUrl)?>"><i class="fa-regular fa-user"></i> <?=$example?'Simular estadia':'Área do tutor'?></a><a class="btn" href="#agenda">Agendar <i class="fa-solid fa-arrow-right"></i></a></header>
 <main>
 <section class="hero wrap">
 <div>
-<?php if ($site['endereco']): ?><small><i class="fa-solid fa-location-dot"></i> <?=esc($site['endereco'])?></small><?php endif ?>
+<small data-address <?=$site['endereco']?'':'hidden'?>><i class="fa-solid fa-location-dot"></i> <span><?=esc($site['endereco'])?></span></small>
 <h1>Férias para você.<br><em>Para o seu pet também.</em></h1>
-<p><?=nl2br(esc($site['apresentacao']))?></p>
+<p data-about><?=nl2br(esc($site['apresentacao']))?></p>
 <div class="links"><a class="btn" href="#agenda">Consultar vagas <i class="fa-solid fa-calendar-days"></i></a>
 <?php if ($number): ?><a href="<?=esc($contact)?>"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><?php else: ?><a href="#contato">Ver horários →</a><?php endif ?></div>
 </div>
@@ -78,7 +86,7 @@ function brand(array $site): void { ?>
 <svg viewBox="0 0 90 65" aria-hidden="true"><path d="M12 57L3 28M34 44L32 6M54 49L76 19"/></svg>
 </div>
 </section>
-<?php require __DIR__.'/vitrine.php'; ?>
+<?php if (!$example) require __DIR__.'/vitrine.php'; ?>
 <section class="wrap booking" id="agenda">
 <h2>Quando seu pet vem?</h2>
 <?php if ($available): ?>
@@ -115,7 +123,7 @@ function brand(array $site): void { ?>
 </div></section><?php endif ?>
 </main>
 <footer id="contato"><div class="wrap">
-<div><?php brand($site) ?><p><?=esc($site['endereco'])?></p>
+<div><?php brand($site) ?><p data-location><?=esc($site['endereco'])?></p>
 <?php if ($number): ?><a class="btn" href="<?=esc($contact)?>"><i class="fa-brands fa-whatsapp"></i> Fale pelo WhatsApp</a><?php endif ?>
 <p>Site criado com HotelPetMix</p></div>
 <div><h3>Horários de atendimento</h3>

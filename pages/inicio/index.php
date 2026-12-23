@@ -70,7 +70,7 @@ $features = [
             <div class="price"><?php if ($offer): ?><strong><?=$price?></strong> /mês no plano <?=strtolower($offer['periodo'])?><?php else: ?>Contratações indisponíveis<?php endif ?></div>
             <div class="actions">
                 <a class="btn" href="<?=$checkout?>">Contrate a plataforma <i class="fa-solid fa-arrow-right"></i></a>
-                <a href="#agenda"><i class="fa-regular fa-circle-play"></i> Ver como funciona</a>
+                <a href="<?=BASE_URL?>/exemplo"><i class="fa-solid fa-palette"></i> Ver o site do meu hotel</a>
             </div>
         </div>
         <div class="art" aria-hidden="true">

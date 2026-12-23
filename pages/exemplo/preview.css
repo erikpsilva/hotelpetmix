@@ -1,0 +1,56 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap");
+.showroom{margin:0;color:#103f40;background:#f4f7f4;font:500 16px/1.5 "DM Sans",sans-serif}
+.showroom *{box-sizing:border-box}
+.showroom header{display:flex;align-items:center;justify-content:space-between;background:white;padding:17px 4%;border-bottom:1px solid #dfe9e4}
+.showroom header img{width:clamp(140px,16vw,210px);display:block}
+.showroom header a:last-child{border-radius:40px;padding:12px 18px;font-weight:800;background:#d94408;color:white;text-decoration:none;font-size:15px}
+.showroom main{margin:clamp(16px,3vw,48px) auto;width:min(1500px,93%)}
+.showroom h1{font-size:clamp(30px,3vw,46px);line-height:1.04;margin:15px 0;letter-spacing:-.05em}
+.showroom small{color:#b63c0f;font-size:11px;letter-spacing:.1em;font-weight:800}
+.showroom p,.studio .hint{color:var(--muted,#536b68);font-size:15px}
+.showroom label{display:block;font-size:14px;font-weight:700;margin:14px 0}
+.showroom input{display:block;padding:12px;border-radius:12px;width:100%;min-width:0;margin-top:5px;border:1px solid #cbdcd7;color:inherit;font:inherit;background:white}
+.showroom .settings{padding:clamp(18px,2vw,36px);background:white;border-radius:24px;border:1px solid #e1ebe4}
+.studio .hint{font-size:13px;line-height:1.5;margin:12px 0 0}
+.studio-dialog{width:min(1460px,96vw);max-width:96vw}
+.studio{display:grid;grid-template-columns:clamp(285px,25vw,385px) minmax(0,1fr);gap:24px;align-items:start}
+.studio .settings{min-width:0}
+.studio .settings h2{margin:0}
+.studio .paints{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.studio input[type=color]{display:block;cursor:pointer;width:100%;height:50px;padding:4px;border-radius:12px}
+.studio input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}
+.studio input[type=file]{max-width:100%;font-size:13px}
+.studio .presets{display:inline-flex;gap:8px;vertical-align:middle;margin-right:10px}
+.studio .presets button{width:32px;height:32px;border:2px solid white;box-shadow:0 0 0 1px #b9cdc7;border-radius:50%;cursor:pointer;padding:0}
+.studio .restore{background:none;padding:9px 0;font:inherit;font-size:13px;text-decoration:underline;color:inherit;cursor:pointer;border:none}
+.studio .viewer{position:sticky;top:0;background:#e4ece7;border-radius:20px;overflow:hidden;padding:0 12px 12px}
+.studio .preview-bar{display:flex;gap:6px;align-items:center;padding:10px 4px;color:#164841;font-size:14px}
+.studio .preview-bar strong{margin-right:auto}
+.studio .preview-bar button{width:42px;height:35px;border:0;color:#164841;background:transparent;font-size:17px;cursor:pointer;padding:0;border-radius:10px}
+.studio .preview-bar button[aria-pressed=true]{background:#12483e;color:white}
+.studio .screen{height:clamp(410px,72dvh,900px);position:relative;overflow:hidden;border-radius:12px}
+.studio iframe{position:absolute;left:50%;top:0;transform-origin:top center;max-width:none;border:none;border-radius:16px;background:#fffaf1}
+.studio-dialog .actions{position:sticky;bottom:-1px;background:var(--surface,white);padding:10px 0 4px;z-index:3}
+@media(max-width:850px){
+ .studio{grid-template-columns:minmax(0,1fr);gap:14px}
+ .studio .viewer{grid-row:1;z-index:2;padding:0 6px 6px;border-radius:14px}
+ .studio .screen{height:34dvh}
+ .studio .preview-bar{padding:4px 8px}
+ .studio-dialog{padding:10px;max-height:96dvh}
+ .studio-dialog .actions{margin-top:6px}
+ .studio .settings{padding:0 6px}
+ .showroom .settings{padding:16px}
+ .showroom header a:last-child{font-size:13px;padding:10px 14px}
+ .showroom .viewer{top:0}
+}
+@media(max-height:540px){.studio .viewer{position:relative}.studio .screen{height:320px}}
+
+[data-theme=dark] .studio .preview-bar button[aria-pressed=false]{background:transparent;color:#164841}
+[data-theme=dark] .studio .preview-bar button[aria-pressed=true]{background:#12483e;color:white}
+[data-theme=dark] .studio button.restore:not(.primary){background:none;color:var(--ink)}
+.studio .contrast{font-size:13px;margin:8px 0;padding:9px 12px;border-radius:10px;background:#fff2d8;color:#79410e}
+.studio .contrast[hidden]{display:none}
+
+#draft[hidden]{display:none}
+.studio-dialog .actions{flex-wrap:wrap;gap:8px}
+@media(max-width:500px){.studio-dialog .actions button{padding:10px;font-size:13px}}

@@ -419,3 +419,5 @@ header .account{white-space:nowrap}
 
 #calendar .range-guide{min-height:36px}
 @media(max-width:600px){#calendar .range-guide{flex-direction:column;min-height:68px}}
+
+[data-address][hidden]{display:none}

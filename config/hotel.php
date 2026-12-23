@@ -23,7 +23,7 @@ function esc(mixed $value): string {
 function brl($value): string {
     return 'R$ '.number_format((float)$value,2,',','.');
 }
-$site=rows('SELECT * FROM site WHERE id=1')[0];
+$site=rows('SELECT id,titulo,apresentacao,logo,cor_primaria,cor_secundaria,whatsapp,endereco,fuso,publicado FROM site WHERE id=1')[0];
 date_default_timezone_set($site['fuso']);
 $today=date('Y-m-d');
 $publicUrl=BASE_URL.($demo?'/demo':'/');
@@ -55,6 +55,10 @@ if (isset($_GET['imagem'])) {
     $file=(string)$_GET['imagem'];
     $linked=rows('SELECT id FROM fotos WHERE arquivo=? UNION SELECT id FROM site WHERE logo=? UNION SELECT id FROM banners WHERE arquivo=?',[$file,$file,$file]);
     if (!$panel && $tutorId && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=? AND tutor_id=?',[$file,$tutorId]);
+    if ($panel && !$linked && ($demo || ($_SESSION['usuario']['nivel_acesso']??'')==='admin')) {
+        $draft=json_decode(rows('SELECT rascunho FROM site WHERE id=1')[0]['rascunho']??'{}',true);
+        if (($draft['logo']??null)===$file) $linked=true;
+    }
     if ($panel && !$linked) $linked=rows('SELECT id FROM pets WHERE foto=?',[$file]);
     if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D',$file,$match) || !is_file("$mediaDir/$file")
         || !$linked) {

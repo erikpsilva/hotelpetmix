@@ -53,7 +53,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
     exit;
 }
+$draft=$write ? json_decode(rows('SELECT rascunho FROM site WHERE id=1')[0]['rascunho']??'null',true,16,JSON_THROW_ON_ERROR) : null;
 $data=[
+    'draft'=>$draft,
     'promocoes'=>rows('SELECT * FROM promocoes ORDER BY especie_id,noites'),
     'banners'=>rows('SELECT * FROM banners ORDER BY ordem,id'),
     'publicUrl'=>$publicUrl,
@@ -72,6 +74,8 @@ $data=[
 <title>Painel | <?=esc($site['titulo'])?></title>
 <link rel="stylesheet" href="<?=BASE_URL?>/assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="<?=ADMIN_BASE_URL?>/pages/hotel/panel.css?v=<?=filemtime(__DIR__ . '/panel.css')?>">
+<link rel="stylesheet" href="<?=BASE_URL?>/pages/exemplo/preview.css?v=<?=filemtime(ROOT.'/pages/exemplo/preview.css')?>">
+<script src="<?=BASE_URL?>/pages/exemplo/preview.js?v=<?=filemtime(ROOT.'/pages/exemplo/preview.js')?>"></script>
 </head><body>
 <aside><img class="logo" src="<?=BASE_URL?>/images/logo.png" alt="HotelPetMix">
 <div class="hotel"><i class="fa-solid fa-house"></i><div><b><?=esc($site['titulo'])?></b><small><?=$demo?'Demonstração local':'Meu estabelecimento'?></small></div></div>
@@ -86,7 +90,7 @@ $data=[
 <button class="primary" data-new="reservar"><i class="fa-solid fa-plus"></i> Nova reserva</button>
 </header>
 <div id="content"></div></main>
-<dialog><form enctype="multipart/form-data"><div id="formBody"></div><p role="alert"></p><div class="actions"><button type="button" id="close">Voltar</button><button class="primary" id="save">Salvar</button></div></form></dialog>
+<dialog><form enctype="multipart/form-data"><div id="formBody"></div><p role="alert"></p><div class="actions"><button type="button" id="close">Voltar</button><button type="submit" id="draft" hidden>Salvar rascunho</button><button type="submit" class="primary" id="save">Salvar</button></div></form></dialog>
 <script id="state" type="application/json"><?=json_encode($data, JSON_HEX_TAG|JSON_THROW_ON_ERROR)?></script>
 <script src="<?=BASE_URL?>/scripts/campos.js"></script>
 <script src="<?=BASE_URL?>/scripts/senha.js"></script>

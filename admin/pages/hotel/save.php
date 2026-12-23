@@ -10,13 +10,17 @@ function saveHotel(PDO $db, string $today): void {
     global $hours;
     $action=field('action');
     $id=(int)field('id');
+    if ($action==='descartar_site' || $action==='ocultar_site') {
+        rows($action==='descartar_site' ? 'UPDATE site SET rascunho=NULL WHERE id=1' : 'UPDATE site SET publicado=0 WHERE id=1');
+        return;
+    }
     if (salvarLoja($action,$id)) return;
     $fields=[
         'tutores'=>['nome','cpf','email','telefone','nascimento'],
         'pets'=>['nome','tutor_id','especie_id','sexo','raca','nascimento','racao','tutor_fornece_racao','alergias','doencas','cuidados','observacoes'],
         'servicos'=>['nome','descricao','preco','ativo','no_carrinho'],
         'especies'=>['nome','atende','vagas','diaria'],
-        'site'=>['titulo','apresentacao','endereco','whatsapp','cor_primaria','cor_secundaria','publicado'],
+        'site'=>['titulo','apresentacao','endereco','whatsapp','cor_primaria','cor_secundaria'],
     ];
     if (isset($fields[$action])) {
         $values=[];
@@ -36,6 +40,14 @@ function saveHotel(PDO $db, string $today): void {
         }
         if ($action==='site') {
             $id=1;
+            foreach (['cor_primaria','cor_secundaria'] as $cor) {
+                ensure((bool)preg_match('/^#[0-9a-f]{6}$/iD',(string)$values[$cor]),'Confira as cores do site.');
+            }
+            ensure(in_array(field('modo_site'),['rascunho','publicar'],true),'Escolha salvar ou publicar.');
+            ensure($values['titulo']!==null && mb_strlen($values['titulo'])<=160 && mb_strlen($values['endereco']??'')<=255,'Confira o nome e o endereço do hotel.');
+            $old=rows('SELECT logo,rascunho FROM site WHERE id=1 FOR UPDATE')[0];
+            $draft=json_decode($old['rascunho']??'null',true,16,JSON_THROW_ON_ERROR);
+            $values['logo']=$draft['logo']??$old['logo'];
             if (!empty($_FILES['logo']['name'])) $values['logo']=uploadImage('logo');
         }
         if ($action==='tutores') {
@@ -51,6 +63,14 @@ function saveHotel(PDO $db, string $today): void {
         }
         if ($action==='pets' && !empty($_FILES['foto']['name'])) $values['foto']=uploadImage('foto');
         if ($action==='pets') ensure(!$values['nascimento'] || $values['nascimento']<=$today,'Nascimento inválido.');
+        if ($action==='site') {
+            if (field('modo_site')==='rascunho') {
+                rows('UPDATE site SET rascunho=? WHERE id=1',[json_encode($values,JSON_THROW_ON_ERROR)]);
+                return;
+            }
+            $values['publicado']=1;
+            $values['rascunho']=null;
+        }
         $set=implode('=?,',array_keys($values)).'=?';
         if ($id) {
             rows("UPDATE $action SET $set WHERE id=?",[...array_values($values),$id]);

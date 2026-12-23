@@ -219,8 +219,10 @@ function render() {
       view =
         section(
           html(d.site.titulo),
-          `<p>${html(d.site.apresentacao)}</p><p>${d.site.publicado ? "Publicado" : "Rascunho"} · ${html(d.site.endereco)}</p>`,
-          edit("site", 1, "Personalizar"),
+          `<p>${html(d.site.apresentacao)}</p><p>${d.site.publicado ? "Publicado" : "Fora do ar"} · ${html(d.site.endereco)}</p>
+          ${d.draft ? '<p>Há um rascunho salvo. Abra o editor para continuar.</p><button data-site-action="descartar_site">Descartar rascunho</button>' : ""}
+          ${d.write && d.site.publicado ? '<button data-site-action="ocultar_site">Retirar do ar</button>' : ""}`,
+          edit("site", 1, "Personalizar e visualizar"),
         ) +
         section(
           "Galeria",
@@ -341,7 +343,7 @@ const modal = $("dialog");
 function openForm(key, id) {
   const r =
     key === "site"
-      ? d.site
+      ? (d.draft || d.site)
       : id
         ? find(
             key === "estado"
@@ -479,7 +481,7 @@ function openForm(key, id) {
       body =
         input("titulo", "Nome do hotel") +
         text("apresentacao", "Apresentação") +
-        input("logo", "Logomarca", "file", false) +
+        input("logo", "Logomarca", "file", false, "") +
         input("endereco", "Endereço", "text", false) +
         input(
           "whatsapp",
@@ -500,8 +502,7 @@ function openForm(key, id) {
           "color",
           true,
           r.cor_secundaria || "#ffb755",
-        ) +
-        select("publicado", "Publicar site?", yes);
+        );
       break;
     case "foto":
       body =
@@ -528,7 +529,10 @@ function openForm(key, id) {
   }
   $("#formBody").innerHTML =
     `<h2>${names[key] || pages[key][1]}</h2><input type="hidden" name="action" value="${key}"><input type="hidden" name="id" value="${id || 0}">${body}`;
-  $("#save").textContent="Salvar";
+  const editingSite=key==="site" && save;
+  $("#draft").hidden=$("#draft").disabled=!editingSite;
+  $("#draft").type=editingSite?"submit":"button";
+  $("#save").textContent=editingSite?"Publicar":"Salvar";
   $("#save").hidden = !save;
   $("[role=alert]").textContent = "";
   if (key === "reservar") {
@@ -561,12 +565,40 @@ function openForm(key, id) {
       output.style.overflowWrap="anywhere";
     } catch {output.textContent="Falha ao gerar o convite."}
   };
+  if (key === "site") {
+    modal.classList.add("studio-dialog");
+    const formBody = $("#formBody");
+    const studio=document.createElement("div");
+    studio.className="studio";
+    studio.innerHTML='<div class="settings"></div><div class="viewer"></div>';
+    const settings=studio.querySelector(".settings");
+    settings.append(...formBody.childNodes);
+    formBody.append(studio);
+    const paint=document.createElement("div");
+    paint.className="paints";
+    paint.append(...settings.querySelectorAll("label:has(input[type=color])"));
+    settings.querySelector("h2").after(paint);
+    paint.insertAdjacentHTML("afterend",'<div class="presets"></div><button type="button" class="restore">Restaurar cores e logo</button><p class="hint">O rascunho fica no painel. Só Publicar altera a página pública.</p>');
+    montarPrevia(studio,d.publicUrl,false,d.draft?.logo ? location.pathname+"?imagem="+encodeURIComponent(d.draft.logo) : "");
+  }
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
 $("#close").onclick = () => modal.close();
 $("#menu").onclick = () => document.body.classList.toggle("expanded");
-document.onclick = (e) => {
+document.onclick = async (e) => {
+  const action=e.target.closest("[data-site-action]")?.dataset.siteAction;
+  if(action){
+    const discard=action==="descartar_site";
+    if(!await HotelPetMixModal.confirmar(discard?"Descartar rascunho?":"Retirar o site do ar?",discard?"A página pública permanece como está.":"O site ficará indisponível até publicar novamente.",discard?"Descartar":"Retirar do ar")) return;
+    try {
+      const response=await fetch(location.pathname,{method:"POST",body:new URLSearchParams({action,csrf:d.token})});
+      const result=await response.json();
+      if(result.error) throw Error(result.error);
+      location.reload();
+    } catch(error) { HotelPetMixModal.avisar("Não foi possível concluir",error.message); }
+    return;
+  }
   const b = e.target.closest("[data-new],[data-date]");
   if (e.target.closest("aside a") || !e.target.closest("aside,#menu"))
     document.body.classList.remove("expanded");
@@ -582,6 +614,12 @@ $("form").onsubmit = async (e) => {
   if ($("#save").hidden || $("#save").disabled) return;
   const data = new FormData(e.target);
   data.set("csrf", d.token);
+  if(data.get("action")==="site"){
+    const publish=e.submitter?.id==="save";
+    if(publish && !await HotelPetMixModal.confirmar("Publicar o site?", "Os visitantes verão esta versão imediatamente.", "Publicar")) return;
+    data.set("modo_site",publish?"publicar":"rascunho");
+    $("#draft").disabled=true;
+  }
   $("#save").disabled = true;
   try {
     const response = await fetch(location.pathname, {
@@ -594,6 +632,7 @@ $("form").onsubmit = async (e) => {
   } catch (error) {
     $("[role=alert]").textContent = error.message;
     $("#save").disabled = false;
+    $("#draft").disabled=$("#draft").hidden;
   }
 };
 window.onhashchange = () => {
