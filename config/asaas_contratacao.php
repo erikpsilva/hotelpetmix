@@ -157,6 +157,13 @@ function luhnValido(string $numero): bool
     return $soma % 10 === 0;
 }
 
+function asaasNumeroCartaoValido(string $numero, string $ambiente): bool
+{
+    // O cartão de aprovação da FAQ do Sandbox do Asaas não passa pelo algoritmo de Luhn.
+    if ($numero === '4444444444444444') return $ambiente === 'homologacao';
+    return strlen($numero) >= 13 && strlen($numero) <= 19 && luhnValido($numero);
+}
+
 function asaasPagarCartao(PDO $db, array $order, array $cartao, string $ip, string $ambiente): void
 {
     $numero = soDigitos($cartao['numero']);
@@ -167,7 +174,7 @@ function asaasPagarCartao(PDO $db, array $order, array $cartao, string $ip, stri
     $mes = (int)substr($validade, 0, 2);
     $ano = 2000 + (int)substr($validade, 2, 2);
     ensure(mb_strlen(trim($cartao['titular'])) >= 3, 'Informe o nome impresso no cartão.');
-    ensure(strlen($numero) >= 13 && strlen($numero) <= 19 && luhnValido($numero), 'Número do cartão inválido.');
+    ensure(asaasNumeroCartaoValido($numero, $ambiente), 'Número do cartão inválido.');
     ensure(strlen($validade) === 4 && $mes >= 1 && $mes <= 12 && sprintf('%04d%02d', $ano, $mes) >= date('Ym'), 'Validade do cartão inválida.');
     ensure(strlen($cvv) >= 3 && strlen($cvv) <= 4, 'Código de segurança inválido.');
     ensure(cpfValido($cpf) || cnpjValido($cpf), 'CPF ou CNPJ do titular inválido.');
