@@ -115,7 +115,7 @@ if (isset($_GET['status'])) {
 <span id="plan-title"><?=out($plan['periodo']??'Plano indisponível')?></span>
 <h2>Seu hotel, do seu jeito.</h2>
 <?php if ($plan || $order): ?><p class="price" id="plan-price"><b>R$ <?=$price?></b> <?=out($plan['ciclo'])?></p><?php endif ?>
-<ul><li>Site com seu endereço e sua marca</li><li>Agenda, reservas e diárias</li><li>Cadastro de tutores e pets</li><li>Painel de gestão e financeiro</li></ul>
+<ul><li>Site com seu endereço e sua marca</li><li>Agenda, reservas e diárias</li><li>Cadastro de tutores e pets</li><li>Painel de gestão do hotel</li></ul>
 <img src="<?=BASE_URL?>/images/hospedes.png" alt="">
 </aside>
 <section>

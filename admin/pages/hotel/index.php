@@ -2,7 +2,7 @@
 declare(strict_types=1);
 if (!defined('ROOT') || !isset($db)) exit;
 if (session_status()!==PHP_SESSION_ACTIVE) session_start();
-$token=hash_hmac('sha256', $hotelKey.'|'.$conta['modo'], $_SESSION['hotel_token']??=bin2hex(random_bytes(32)));
+$token=hash_hmac('sha256', $hotelKey.'|agenda', $_SESSION['hotel_token']??=bin2hex(random_bytes(32)));
 $write=$demo;
 if (!$demo) {
     $user=rows('SELECT nivel_acesso FROM admin_usuarios WHERE id=?',[$_SESSION['usuario']['id']])[0]??null;
@@ -48,21 +48,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
     exit;
 }
-$wallet=$write?saldoHotel():['mov'=>[]];
-$_SESSION['saque_hotel']??=bin2hex(random_bytes(24));
 $data=[
-    'tarifas'=>$write?(['tar_saque'=>tarifaSaque()]+tarifasHotel()):[], 'prazoCartao'=>$write?prazoHotel():32,
     'promocoes'=>rows('SELECT * FROM promocoes ORDER BY especie_id,noites'),
     'banners'=>rows('SELECT * FROM banners ORDER BY ordem,id'),
-    'publicUrl'=>$publicUrl,'wallet'=>$wallet,'modo'=>$conta['modo'],
-    'saques'=>$write && !empty($conta['saques']),'operacao'=>$_SESSION['saque_hotel'],
+    'publicUrl'=>$publicUrl,
     'site'=>$site,'today'=>$today,'write'=>$write,'token'=>$token,'week'=>$week,
     'especies'=>$species,'horarios'=>$hours,'servicos'=>$services,'fotos'=>$photos,
     'tutores'=>rows('SELECT id,nome,cpf,email,telefone,nascimento,senha_hash IS NOT NULL AS tem_conta FROM tutores ORDER BY nome'),
     'pets'=>rows('SELECT * FROM pets ORDER BY nome'),
     'reservas'=>rows('SELECT r.*,t.nome tutor FROM reservas r JOIN tutores t ON r.tutor_id=t.id ORDER BY entrada DESC'),
     'itens'=>rows('SELECT rp.*,p.nome FROM reserva_pets rp JOIN pets p ON p.id=rp.pet_id'),
-    'financeiro'=>rows('SELECT * FROM financeiro ORDER BY vencimento DESC,id DESC'),
     'noites'=>rows('SELECT dia,especie_id,COUNT(*) total FROM pernoites GROUP BY dia,especie_id'),
 ];
 ?>

@@ -34,11 +34,11 @@ function quoteStay(int $id, string $start, string $end, bool $lock = false): arr
     ensure($free > 0, 'Sem vagas para todas as noites. Escolha outro período.');
     $days = (new DateTimeImmutable($start))->diff(new DateTimeImmutable($end))->days;
     $prices=tarifas($animal,$days,$lock);
-    $cents=$prices['pix'];
+    $cents=$prices['valor'];
     return compact('animal','free','days','cents','windows','prices');
 }
 
-function reserveStay(int $owner, array $pets, int $speciesId, string $start, string $end, int $quoted, string $notes, string $method='pix'): int
+function reserveStay(int $owner, array $pets, int $speciesId, string $start, string $end, int $quoted, string $notes): int
 {
     global $db;
     $pets = array_unique(array_map('intval', $pets));
@@ -46,7 +46,7 @@ function reserveStay(int $owner, array $pets, int $speciesId, string $start, str
     ensure(count($pets)>0, 'Escolha ao menos um pet.');
     $quote = quoteStay($speciesId, $start, $end, true);
     ensure(count($pets) <= $quote['free'], 'Não há vagas para todos os pets nesse período.');
-    ensure($quoted === ($quote['prices'][$method]??null), 'A diária mudou. Confira o novo valor antes de continuar.');
+    ensure($quoted === $quote['cents'], 'A diária mudou. Confira o novo valor antes de continuar.');
     rows('INSERT INTO reservas(tutor_id,entrada,saida,observacoes) VALUES(?,?,?,?)', [$owner,$start,$end,$notes]);
     $id = (int)$db->lastInsertId();
     foreach ($pets as $pet) {

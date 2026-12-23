@@ -53,8 +53,6 @@ Reinicie o `iniciar.cmd` depois de atualizar, para a fila carregar o código nov
 
 Em uma instalação completa, o comando verifica a estrutura e as conexões sem recriar os bancos. Se encontrar apenas parte dos bancos, usuários ou arquivos de credenciais, ele interrompe a execução. Alterações de estrutura no MariaDB podem persistir após uma falha. Preserve os dados e as credenciais, confira o erro e restaure o conjunto a partir de backup quando necessário. A etapa 003 atualiza somente a central e preserva os hotéis já contratados.
 
-## Recebimentos de hospedagens
+## Reservas sem cobrança
 
-Aplique `php database/migrate.php` para atualizar as bases existentes até a etapa 010, incluindo os pacotes de assinatura e as tarifas. Acesse o [painel de demonstração](http://127.0.0.1:8764/admin/demo#carteira) e a [vitrine](http://127.0.0.1:8764/demo). Em modo demo todos os valores são fictícios. O cadastro de preços mantém o campo original de diária como preço Pix. O preço de cartão é opcional.
-
-A integração das hospedagens exige credenciais por estabelecimento, independentes da assinatura da plataforma. Consulte a seção 9 de [memoriaprojeto.md](memoriaprojeto.md) antes de configurar a homologação, a conciliação e o repasse de tarifas. Os pagamentos externos ainda não foram homologados.
+O Asaas atende exclusivamente às assinaturas do HotelPetMix. O Sandbox permanece disponível para testes dos planos. O tutor escolhe datas, pets e serviços, revisa o valor estimado e solicita a reserva. O hotel confirma pela agenda e combina o pagamento diretamente com o tutor. Os registros financeiros das versões anteriores permanecem arquivados nas bases existentes.

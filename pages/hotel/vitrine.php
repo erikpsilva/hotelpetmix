@@ -1,7 +1,7 @@
 <?php
 if (!defined('ROOT') || !isset($site)) exit;
 $banners=rows('SELECT * FROM banners WHERE ativo=1 AND (inicio IS NULL OR inicio<=?) AND (fim IS NULL OR fim>=?) ORDER BY ordem,id',[$today,$today]);
-$pacotes=rows('SELECT p.*, e.nome, e.diaria, e.diaria_cartao FROM promocoes p JOIN especies e ON e.id=p.especie_id WHERE p.ativo=1 AND e.atende=1 ORDER BY p.noites,e.nome');
+$pacotes=rows('SELECT p.*, e.nome, e.diaria FROM promocoes p JOIN especies e ON e.id=p.especie_id WHERE p.ativo=1 AND e.atende=1 ORDER BY p.noites,e.nome');
 if ($banners): ?>
 <div class="wrap showcase" aria-label="Destaques do hotel">
 <?php foreach ($banners as $i=>$b):
@@ -19,10 +19,9 @@ if(str_starts_with($url,'/')) $url=rtrim($publicUrl,'/').$url;
 <?php endif; if ($pacotes): ?>
 <section class="wrap offers" id="promocoes"><h2>Pacotes de hospedagem</h2><div class="cards">
 <?php foreach ($pacotes as $p): $n=$p['noites'];
-if ($p['pix'] >= $p['diaria']*$n && $p['cartao'] >= ($p['diaria_cartao']??$p['diaria'])*$n) continue; ?>
+if ($p['pix'] >= $p['diaria']*$n) continue; ?>
 <article><small><?=esc($p['nome'])?></small><h3><?=$n?> <?=$n===1?'diária':'diárias'?> por pet</h3>
-<b><?=brl(min($p['pix'],$p['diaria']*$n))?> no Pix</b>
-<p><?=brl(min($p['cartao'],($p['diaria_cartao']??$p['diaria'])*$n))?> no cartão</p>
+<b><?=brl(min($p['pix'],$p['diaria']*$n))?></b>
 <a href="#agenda" data-package="<?=$n?>" data-species="<?=$p['especie_id']?>">Escolher entrada →</a></article>
 <?php endforeach ?></div></section>
 <?php endif ?>

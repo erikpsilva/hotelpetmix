@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__.'/tarifas.php';
 
 function preferenciasPlataforma(PDO $db): array
 {
@@ -16,8 +15,8 @@ function preferenciasPlataforma(PDO $db): array
         // Ambiente do Asaas: começa em homologação (sandbox); a produção é ativada na central.
         'ambiente'=>'homologacao'
     ];
-    foreach ($db->query('SELECT valores FROM configuracoes') as $row) {
+    foreach ($db->query("SELECT valores FROM configuracoes WHERE grupo<>'tarifas'") as $row) {
         $values = array_replace($values, json_decode($row['valores'], true, 16, JSON_THROW_ON_ERROR));
     }
-    return $values + TARIFAS_PADRAO;
+    return $values;
 }

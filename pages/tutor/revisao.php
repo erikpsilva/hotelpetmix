@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-if (!defined('ROOT') || empty($payment)) exit;
+if (!defined('ROOT') || empty($review)) exit;
 $prices=$cart['prices']; $qty=count($cart['ids']);
 ?>
 <section class="pay-card">
@@ -17,16 +17,11 @@ $prices=$cart['prices']; $qty=count($cart['ids']);
 <?php endforeach ?>
 <?php endforeach ?>
 <?php if ($cart['notes']!==''): ?><p>Observações · <?=esc($cart['notes'])?></p><?php endif ?>
-<div class="line pay-total"><b>Total da reserva</b><strong id="pay-total"><?=brl(totalReserva($cart,'pix')/100)?></strong></div>
+<div class="line pay-total"><b>Total da reserva</b><strong id="pay-total"><?=brl(totalReserva($cart)/100)?></strong></div>
 <form method="post">
 <?php hiddenAction('finalizar') ?>
 <input type="hidden" name="token" value="<?=esc($cart['token'])?>">
-<h3>Como deseja pagar?</h3>
-<div class="pair">
-<?php foreach (['pix'=>'Pix','cartao'=>'Cartão de crédito'] as $key=>$label): ?>
-<label class="pet"><input type="radio" required name="metodo" value="<?=$key?>" <?=$key==='pix'?'checked':''?> data-total="<?=esc(brl(totalReserva($cart,$key)/100))?>"><?=$label?> · <?=brl(totalReserva($cart,$key)/100)?></label>
-<?php endforeach ?></div>
-<p><?=$localPayment?'Simulação local, sem cobrança real.':($conta['modo']==='offline'?'Pague diretamente ao hotel.':($conta['modo']===INTERNA?'Teste da carteira HotelPetMix. Use apenas dados fictícios.':'Pagamento via Asaas · '.esc($conta['modo'])))?> A reserva aguarda confirmação do hotel.</p>
-<button class="btn"><?=$localPayment?'Simular pagamento':($conta['modo']==='offline'?'Solicitar reserva':'Continuar para pagamento')?> →</button>
+<p>O hotel confirmará sua solicitação. Combine o pagamento diretamente com o estabelecimento.</p>
+<button class="btn">Solicitar reserva →</button>
 </form>
 </section>

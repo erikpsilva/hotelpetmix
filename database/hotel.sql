@@ -104,7 +104,6 @@ CREATE TABLE IF NOT EXISTS reservas (
     entrada DATE NOT NULL,
     saida DATE NOT NULL,
     estado ENUM('solicitada','confirmada','hospedado','concluida','cancelada') NOT NULL DEFAULT 'solicitada',
-    pagamento_demo_centavos BIGINT UNSIGNED NULL,
     check_in DATETIME,
     check_out DATETIME,
     observacoes TEXT,
@@ -128,16 +127,6 @@ CREATE TABLE IF NOT EXISTS reserva_pets (
     FOREIGN KEY (pet_id,tutor_id,especie_id) REFERENCES pets(id,tutor_id,especie_id)
 );
 
-CREATE TABLE IF NOT EXISTS financeiro (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    reserva_id BIGINT UNSIGNED,
-    tipo ENUM('receita','despesa') NOT NULL,
-    descricao VARCHAR(200) NOT NULL,
-    valor DECIMAL(10,2) NOT NULL CHECK (valor > 0),
-    vencimento DATE NOT NULL,
-    quitado_em DATETIME,
-    FOREIGN KEY (reserva_id) REFERENCES reservas(id)
-);
 
 -- Uma linha por pernoite. A saída não ocupa a noite seguinte.
 CREATE TABLE IF NOT EXISTS pernoites (

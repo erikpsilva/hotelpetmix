@@ -11,7 +11,6 @@ $start=(string)($_GET['entrada']??'');
 $end=(string)($_GET['saida']??'');
 $trip=$selected ? ['especie'=>$selected,'entrada'=>$start,'saida'=>$end] : [];
 $cartKey=hash('sha256',http_build_query($trip));
-$localPayment=$conta['modo']==='demo';
 function pageLink(array $params=[]): string {
     global $tutorUrl,$trip;
     return esc($tutorUrl.'?'.http_build_query($trip+$params));
@@ -60,16 +59,16 @@ $activate=isset($_GET['ativar']);
 $register=isset($_GET['cadastro']) || ($quote && !$activate && !isset($_GET['entrar']));
 $cart=$account['carrinho']??null;
 if (($cart['key']??null)!==$cartKey) $cart=null;
-$payment=$quote && $tutor && isset($_GET['pagamento']) && $cart && !$error;
-if ($payment && (($cart['prices']??null)!==$quote['prices'] || count($cart['ids'])>$quote['free']
+$review=$quote && $tutor && isset($_GET['revisao']) && $cart && !$error;
+if ($review && (($cart['prices']??null)!==$quote['prices'] || count($cart['ids'])>$quote['free']
     || array_diff($cart['ids'],array_column($matching,'id')))) {
-    $payment=false;
+    $review=false;
     $error='Os dados da hospedagem mudaram. Revise os pets e o total.';
 }
 $checked=$account['selecionados'][$cartKey]??(count($matching)===1?array_column($matching,'id'):[]);
 if ($error && field('action')==='revisar') $checked=array_map('intval',(array)($_POST['pets']??[]));
 $editing=isset($_GET['pet']) && $tutor;
-$showCart=$quote && $tutor && $matching && !$editing && !$payment;
+$showCart=$quote && $tutor && $matching && !$editing && !$review;
 $agenda=$publicUrl.($trip?'?'.http_build_query($trip):'').'#agenda';
 ?>
 <!doctype html><html lang="pt-BR"><head>
@@ -90,7 +89,7 @@ $agenda=$publicUrl.($trip?'?'.http_build_query($trip):'').'#agenda';
 <?php if ($error): ?><p role="alert"><?=esc($error)?> <?php if ($trip): ?><a href="<?=esc($agenda)?>">Consultar agenda</a><?php endif ?></p><?php endif ?>
 <?php if ($quote): ?>
 <ol class="steps" aria-label="Etapas da reserva">
-<?php foreach (['Seus dados','Pets','Pagamento'] as $i=>$label): $step=!$tutor?0:($payment?2:1); ?>
+<?php foreach (['Seus dados','Pets','Revisão'] as $i=>$label): $step=!$tutor?0:($review?2:1); ?>
 <li <?=$step===$i?'aria-current="step"':''?>><b><?=$i<$step?'✓':$i+1?></b> <?=$label?></li>
 <?php endforeach ?></ol>
 <section class="summary">
@@ -126,7 +125,7 @@ Entrada <?=$quote['windows'][0]?> · Saída <?=$quote['windows'][1]?></div>
 </form>
 <?php if (!$activate): ?><p>Já tem ficha no hotel? <a href="<?=pageLink(['ativar'=>1])?>">Primeiro acesso</a></p><?php endif ?>
 </section></div>
-<?php elseif ($payment): require __DIR__.'/pagamento.php'; ?>
+<?php elseif ($review): require __DIR__.'/revisao.php'; ?>
 <?php elseif ($editing || ($quote && !$matching)): $editing=true; require __DIR__.'/pet.php'; ?>
 <?php else: ?>
 <div class="line"><div><small>Área do tutor</small><h1>Olá, <?=esc(explode(' ',$tutor['nome'])[0])?>!</h1></div><a class="btn" href="<?=esc($agenda)?>">Nova reserva →</a></div>
@@ -149,13 +148,12 @@ $bookings=rows('SELECT r.*, GROUP_CONCAT(p.nome ORDER BY p.nome SEPARATOR ", ") 
 $labels=['solicitada'=>'Aguardando confirmação','confirmada'=>'Confirmada','hospedado'=>'Em hospedagem','concluida'=>'Concluída','cancelada'=>'Cancelada'];
 if (!$bookings): ?><p>Suas solicitações e estadias aparecerão aqui.</p><?php endif ?>
 <?php foreach ($bookings as $r):
-$bill=rows("SELECT referencia,estado FROM carteira WHERE reserva_id=? AND ambiente=?",[$r['id'],$conta['modo']])[0]??null; ?>
+?>
 <div class="line reservation"><div><b>#<?=$r['id']?> · <?=esc($r['nomes'])?></b><p><?=dayBR($r['entrada'])?> a <?=dayBR($r['saida'])?> · <?=brl($r['total'])?></p>
 <?php foreach (json_decode($r['extras']??'[]',true) as $extra): ?>
 <p><?=esc(array_column($pets,'nome','id')[$extra['pet']]??'Pet')?> · <?=esc($extra['nome'])?> · <?=brl($extra['valor']/100)?></p>
 <?php endforeach ?></div>
-<div><small><?=$labels[$r['estado']]?></small><?php if ($r['pagamento_demo_centavos']!==null): ?><p>Pagamento simulado · <?=brl($r['pagamento_demo_centavos']/100)?></p><?php endif ?>
-<?php if ($bill && !$localPayment): ?><a href="<?=esc($publicUrl.'?pagar='.$bill['referencia'])?>"><?=$bill['estado']==='aberto'?'Pagar reserva':'Ver pagamento'?></a><?php endif ?>
+<div><small><?=$labels[$r['estado']]?></small>
 <?php if ($r['estado']==='solicitada'): ?><form method="post" data-confirmar="Cancelar a solicitação?" data-texto="As vagas desse período serão liberadas." data-acao="Cancelar solicitação"><?php hiddenAction('cancelar')?><input type="hidden" name="id" value="<?=$r['id']?>"><button class="link">Cancelar solicitação</button></form><?php endif ?></div>
 </div><?php endforeach ?></section>
 <?php endif ?>

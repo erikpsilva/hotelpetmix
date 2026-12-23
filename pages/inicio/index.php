@@ -126,7 +126,7 @@ $features = [
         <div class="wrap">
             <span class="eyebrow">Planos e preços</span>
             <h2>Escolha por quanto tempo contratar</h2>
-            <p class="plans-intro">Todos os planos incluem site personalizado, agenda, reservas online e gestão de tutores, pets e pagamentos. Seu painel é criado após a confirmação do pagamento.</p>
+            <p class="plans-intro">Todos os planos incluem site personalizado, agenda, reservas online e gestão de tutores e pets. Seu painel é criado após a confirmação do pagamento.</p>
             <div class="plan-grid">
             <?php foreach ($offers as $p):
                 $saving=isset($offers['completo'])?round($offers['completo']['mensalidade']*$p['meses']-$p['mensalidade'],2):0; ?>

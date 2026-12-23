@@ -30,8 +30,6 @@ $publicUrl=BASE_URL.($demo?'/demo':'/');
 $tutorUrl=rtrim($publicUrl,'/').'/tutor';
 $hotelKey=$db->query('SELECT DATABASE()')->fetchColumn();
 require_once ROOT.'/config/loja.php';
-require_once ROOT.'/config/carteira.php';
-$conta=contaHotel();
 $adminUrl=BASE_URL.($demo?'/admin/demo':'/admin/inicio');
 $week=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 $preview=false;
@@ -67,8 +65,8 @@ if (isset($_GET['imagem'])) {
     exit;
 }
 if (!$panel && isset($_GET['pagar'])) {
-    require ROOT.'/pages/hotel/cobranca.php';
-    exit;
+    http_response_code(410);
+    exit("Este link foi encerrado. Entre em contato com o hotel.");
 }
 $species=rows('SELECT * FROM especies ORDER BY id');
 $hours=rows('SELECT * FROM horarios ORDER BY dia_semana');

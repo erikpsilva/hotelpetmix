@@ -166,14 +166,12 @@ Acessar [Configurações](http://localhost/hotelpetmix/admin/central?secao=confi
 | `tutores`, `pets` | Um tutor pode ter vários pets. CPF e e-mail únicos dentro do hotel. O mesmo cliente pode ter cadastros independentes em hotéis diferentes |
 | `acesso_tutor`, `convites_tutor` | Limitação de tentativas e código de primeiro acesso para cadastro existente |
 | `reservas`, `reserva_pets`, `pernoites` | Período, tutor, status, pets, diária congelada, alimentação e ocupação por pet e noite |
-| `financeiro` | Receitas e despesas do estabelecimento, vencimento, baixa e vínculo opcional com reserva |
 
 ### Painel do hotel e site
 
-- O dono administra indicadores, movimento diário, ocupação, agenda, reservas, tutores, pets, financeiro, serviços, espécies, vagas, preços, horários e identidade do site.
+- O dono administra indicadores, movimento diário, ocupação, agenda, reservas, tutores, pets, serviços, espécies, vagas, preços, horários e identidade do site.
 - O modelo começa com horários fechados, espécies desativadas e site em rascunho. A primeira foto da galeria é a capa. Sem foto, usa a imagem padrão. Há personalização de texto, logotipo, cores, fotos, endereço e WhatsApp. A vitrine deve refletir as configurações do próprio estabelecimento.
 - A área de arquivos fica fora da raiz pública, em `hotelpetmix-runtime/media/<nome_do_banco>`. Usar nomes aleatórios, validar imagens e verificar vínculos antes de servir. Fotos de pets só devem estar disponíveis ao tutor dono ou à equipe autorizada do hotel.
-- O financeiro do hotel registra lançamentos e baixas. Não pressupor emissão fiscal, conciliação bancária ou cobrança automática por reserva.
 
 ### Jornada do tutor e disponibilidade
 
@@ -192,8 +190,7 @@ Acessar [Configurações](http://localhost/hotelpetmix/admin/central?secao=confi
 
 - O calendário em `pages/hotel/calendar.js` destaca entrada, noites e saída. A cotação de `quoteStay()` traz preço e vagas do período inteiro. A prévia privada permite seguir para o checkout sem publicar o hotel.
 - O tutor pode criar a conta durante a reserva, entrar com uma conta existente ou cadastrar seus pets à parte. O carrinho de uma estadia fica na sessão do hotel. A área do tutor permite retomar ou limpar a seleção. Uma reserva pode incluir vários pets da mesma espécie.
-- A revisão em `pages/tutor/pagamento.php` discrimina diárias e total por pet. Ao finalizar, revalidar preço, pets e vagas em transação. A confirmação pelo hotel continua necessária. Só a reserva concluída pelo tutor ocupa vagas.
-- A migração 006 adiciona `reservas.pagamento_demo_centavos` no modelo, na demonstração e nos hotéis existentes. O pagamento da hospedagem é simulado no servidor local da porta 8764. Não registrar como receita real. Fora desse ambiente, o pagamento é combinado com o hotel. A conta Asaas da assinatura da plataforma não recebe diárias.
+- A revisão em `pages/tutor/revisao.php` mostra diárias e serviços. A confirmação cria apenas a solicitação de reserva, sem gerar cobrança ou link.
 - Verificação em demonstração com dois pets por duas noites. O total foi R$ 380,00 a R$ 95,00 por diária. Os dados fictícios foram removidos.
 
 ## 6. Provisionamento que já existe e limites atuais
@@ -254,7 +251,7 @@ Implementado em 16/12/2026. Substitui o demo no checkout quando o Asaas está di
 - [ ] Uma aprovação cria exatamente um hotel, assinatura, pagamento, banco, usuário técnico, site e administrador.
 - [ ] Recarregar, reenviar ou retomar o pedido não duplica recursos ou altera indevidamente a próxima mensalidade.
 - [ ] O dono consegue abrir o painel com seu acesso e personalizar o site sem intervenção da equipe.
-- [ ] Dois hotéis recém-criados não compartilham usuários, sessões, tutores, pets, reservas, arquivos ou financeiro.
+- [ ] Dois hotéis recém-criados não compartilham usuários, sessões, tutores, pets, reservas ou arquivos.
 - [ ] A central mostra cliente, contrato, pagamento fictício identificado e situação real da implantação.
 - [ ] O fluxo funciona no celular e no desktop, do cadastro até o painel, sem cobrar dinheiro real.
 - [ ] Em homologação, Pix e cartão de teste do sandbox criam o hotel. O pagamento aparece como "Teste" e fica fora do faturamento.
@@ -265,55 +262,15 @@ Implementado em 16/12/2026. Substitui o demo no checkout quando o Asaas está di
 
 - Asaas: testar com chave de sandbox, publicar com HTTPS, cadastrar o webhook nas duas contas, aplicar a migração 005 na produção e só então ativar a produção na central. Ainda faltam a política de suspensão automática por atraso, a troca de cartão pelo hotel e o cancelamento da assinatura no Asaas quando o contrato é cancelado na central. Preservar o simulador apenas no desenvolvimento.
 - Recuperação de senha, notificações e boas-vindas por e-mail, possíveis integrações com WhatsApp, termos de uso, privacidade, gestão de backups e revisão antes de publicar.
-- Melhorias cogitadas para os hotéis incluem relatórios de ocupação e financeiro, histórico detalhado por pet, vacinação e medicamentos. Não assumir que já estão prontas ou que fazem parte do checkout.
+- Melhorias cogitadas para os hotéis incluem relatórios de ocupação, histórico detalhado por pet, vacinação e medicamentos. Não assumir que já estão prontas ou que fazem parte do checkout.
 - O projeto contém `database/testar.php` para verificações locais com bancos temporários, `database/migrate.php` para instalação inicial incluindo a demonstração e `database/provisionar.php` para implantação. Esses scripts alteram o ambiente. Não tratá-los como consultas de leitura nem executar novamente a demo sobre um banco existente.
 - Verificações anteriores cobriram parte do isolamento, regras de reserva e fluxo do tutor. Isso não comprova o estado de uma versão nova. O proprietário prefere realizar os testes. A central e o checkout local ainda precisam da sua validação.
 - Atualizar esta memória quando solicitado, distinguindo decisões do proprietário, funcionalidades entregues, propostas técnicas e pendências. Nunca incluir senhas, chaves, tokens, documentos pessoais reais ou dados de clientes.
 
 
-## 9. Recebimentos e carteira por hotel — regras de 17/12/2026
+## 9. Escopo comercial atual
 
-**Implementado localmente em 17/12/2026. Integração externa ainda sem homologação.** A migração 008 amplia a estrutura de cada hotel, do modelo e da demonstração. A integração Asaas da assinatura da plataforma é um fluxo separado. A mensalidade paga pelo hotel à MultiMix Store não compõe o saldo do estabelecimento.
-
-### Regras definidas
-
-- Cada hotel configura sua diária por espécie. No checkout da reserva, o tutor vê o período, os pets, a quantidade de diárias e o total e pode pagar por Pix ou cartão de crédito via Asaas. O beneficiário da hospedagem é o hotel contratado.
-- Disponibilizar **Carteira** no painel administrativo de cada hotel. Os saldos, lançamentos, links e saques são isolados por hotel. Exibir extrato cronológico com data, pagador, serviço e descrição, referência da reserva ou link, método, situação, valor bruto, taxas discriminadas, valor líquido e saldo após cada movimento.
-- Repassar ao hotel as taxas de processamento de Pix e cartão e mostrar quanto foi pago, quanto foi descontado e quanto sobrou. O saldo acumula os recebimentos líquidos. Não presumir taxas fixas de processamento nem acrescentar automaticamente custos ao preço do tutor.
-- O hotel pode solicitar saque via Pix para a conta de destino que escolher. A plataforma cobra **R$ 1,00 por transferência**, sem franquia nem agrupamento diário ou mensal. Uma transferência custa R$ 1,00, duas no mesmo dia custam R$ 2,00 e três no mês custam R$ 3,00. Essa tarifa é do saque e é distinta da taxa de recebimento. Mostrar a tarifa, o débito no saldo e o valor a receber antes da confirmação e no extrato.
-- O hotel pode gerar no painel um link avulso com valor e descrição, escolher Pix ou cartão e compartilhar com qualquer pagador, mesmo sem reserva. Vincular a cobrança e o recebimento ao link e à carteira do hotel. Criar um link não gera saldo.
-
-### Diárias e promoções por forma de pagamento
-
-- Cada hotel pode configurar, por espécie, um valor de diária para Pix e outro para cartão de crédito. Esses são os preços de venda ao tutor. As taxas de processamento continuam discriminadas no extrato do hotel.
-- O hotel pode criar promoções por quantidade de diárias e definir preços diferentes para cada forma de pagamento. Exemplo do proprietário: um pacote de 5 diárias tem um total promocional para Pix e outro para cartão de crédito, ambos definidos pelo hotel.
-- Apresentar os dois totais na cotação e no carrinho, identificando a promoção aplicada. Ao escolher ou trocar a forma de pagamento, atualizar o total a pagar. Revalidar o preço no servidor antes da cobrança.
-- A regra inicial é um pacote por espécie e duração exata, por pet. Quando a duração não coincide, aplicar as diárias normais. Usar o menor valor entre pacote e diárias para cada método. Cartão sem preço próprio usa o Pix.
-
-### Administração e divulgação no site de cada hotel
-
-- O dono do hotel gerencia os preços por forma de pagamento, os pacotes promocionais e os banners no painel administrativo do próprio estabelecimento. As ofertas devem aparecer no site público desse hotel, inclusive antes do checkout.
-- Criar uma área de Banners no painel do hotel para cadastrar e gerenciar vários banners de divulgação. Exibi-los em uma área de destaque na home do estabelecimento. Cada hotel tem seus próprios banners e links.
-- Cada banner pode direcionar para uma página ou seção do próprio site, como a agenda de reservas, ou para uma URL externa escolhida pelo hotel. O banner divulga a oferta. As regras cadastradas na promoção determinam o preço da reserva.
-
-### Operação local e conciliação
-
-- No painel do estabelecimento, usar Preços e diárias, Promoções, Banners, Carteira e Links de pagamento. Os banners têm imagem opcional, título, descrição, texto do botão, destino, ordem, vigência e visibilidade. A prévia privada continua protegida. Para compartilhar links com terceiros, o site precisa estar publicado e acessível.
-- O checkout usa `config/loja.php` e valida preços e estoque ao concluir. O histórico usa `reservas.total_centavos` para preservar o total exato dos pacotes. Reservas antigas mantêm o cálculo legado. A carteira contém a referência única, o método, o pagador, os valores, o estado e os identificadores externos. O acumulado é recalculado por ordem de criação com o estado atual de cada operação.
-- Em Configurações → Tarifas dos hotéis, a central define as tarifas das novas cobranças. Pix imediato a R$ 2,50, cartão à vista com R$ 0,49 mais 3,99% (32 dias), 4,99% (15 dias) ou 5,99% (até 2 dias úteis). Saque padrão de R$ 1,00. Rodar a migração 008 atualizada antes do uso.
-- Na Carteira do hotel, simular valores e escolher o prazo no modo demo. O padrão é 32 dias. Cada link ou reserva grava a tarifa e o prazo na criação. O pagamento simulado inicia a contagem e a consulta do saldo libera os créditos vencidos. Dias úteis simulados excluem apenas sábados e domingos. Movimentos antigos mantêm suas condições.
-- No Asaas, o cartão usa o prazo padrão e somente RECEIVED libera saldo. Não há solicitação de antecipação real. Validar elegibilidade, custos e datas antes de habilitar os demais prazos. O custo do provedor é registrado separadamente. Quando superior à tarifa cobrada, a diferença exige revisão financeira. A carteira é separada por banco e ambiente. O demo não aceita credenciais reais. Em hospedagem externa sem configuração, as reservas seguem com pagamento no estabelecimento.
-- Para cada hotel usar uma conta Asaas própria e copiar o modelo `database/runtime/recebimentos.exemplo.json` para `hotelpetmix-runtime/secrets/recebimentos/<nome_do_banco>.json`, fora do diretório público. Não reutilizar a chave de assinaturas. Os links são de uso único. O checkout usa a fatura hospedada no Asaas. Nunca salvar cartão ou chave da API no painel.
-- Configurar o agendamento de `php database/conciliar_hoteis.php` para consultar pagamentos e transferências. As opções independentes `--repassar-tarifas` (saques) e `--repassar-margens` (diferença positiva entre tarifa e custo de recebimento) movimentam dinheiro em produção. Só usar com autorização e carteira de destino vinculada validada. Os saques externos dependem de `saques` e `wallet_plataforma` no arquivo privado. A conciliação também pode ser solicitada por movimento no painel. Nenhum agendamento foi instalado.
-- Respostas incertas ficam para revisão. Conferir a referência no provedor antes de retomar. Há pendências de automação de estorno, cancelamento de faturas externas, expiração de reservas sem pagamento e tratamento de exceções. Não ativar em produção sem homologar.
-- Verificação local do pacote de cinco noites, exibição de banner, pagamento simulado por cartão e crédito de link Pix. Dois saques de R$ 10 e R$ 20 sobre R$ 100 deixaram R$ 68. Registros de teste removidos.
-
-### Pontos para a próxima etapa
-
-- Validar com o Asaas a estrutura de recebimento por hotel, os requisitos cadastrais, as tarifas, os prazos de liberação e as restrições de destino do Pix, inclusive contas de terceiros. A escolha livre de destino é um requisito desejado, ainda sem confirmação do provedor.
-- O débito atual é o valor enviado mais R$ 1,00 por saque. O saldo fica reservado enquanto a transferência estiver em processamento. Falha ou cancelamento confirmado libera o valor e a tarifa. Validar custos adicionais do provedor e devoluções.
-- Definir a relação entre pagamento, bloqueio de vagas, confirmação do hotel, expiração, cancelamento, estorno e contestação. Separar valores pendentes, disponíveis e bloqueados. Prever conciliação com o provedor e impedir que notificações ou tentativas repetidas dupliquem créditos, saques ou tarifas.
-- Antes de movimentar valores reais, validar em homologação os fluxos de reserva, link avulso, saque, falha e estorno. Nenhuma transferência real foi feita durante a implementação.
+O HotelPetMix cobra exclusivamente os planos de assinatura dos hotéis. Manter o Asaas e o Sandbox na central para testes dos planos. O hotel oferece agenda, reservas e divulgação de serviços. Tutores e hotéis combinam diretamente qualquer pagamento da estadia. Não há carteira, saques, repasses, links de cobrança ou financeiro no painel do estabelecimento. Não apagar lançamentos históricos. A diária, os serviços e os pacotes usam o valor base anteriormente exibido como Pix. Esse valor é informativo.
 
 ## Pacotes de assinatura do HotelPetMix
 - A migração 009 mantém o código completo (mensal, R$ 29,90), acrescenta semestral (R$ 163,90 por 6 meses) e anual (R$ 299,90 por 12 meses). Os três dão o mesmo acesso. Preços editáveis na central.
@@ -328,11 +285,10 @@ Na raiz do repositório, com o MariaDB do XAMPP ativo, use o PHP 8.3 ou superior
 php database/migrate.php
 ```
 
-O mesmo comando instala e atualiza. A etapa 006 inclui o checkout do tutor, a 007 atualiza administradores e a 008 adiciona preços, pacotes de diárias, banners e carteira no modelo, demo e bases dos hotéis provisionados. A 009 inclui os três ciclos da plataforma e a 010 grava as tarifas iniciais apenas se o grupo ainda não existir. Os códigos de plano completo, semestral e anual são reservados. Se houver conflito de duração, revisar o cadastro antes de repetir a migração.
+A etapa 008 instala promoções e banners, a 009 instala os três planos e a 010 confere os ciclos das assinaturas.
 
-- Na central, conferir Configurações → Planos e preços e Tarifas dos hotéis. Preços de assinatura e taxas de recebimento de hospedagem são independentes.
+- Na central, conferir Configurações → Planos e preços e Métodos de pagamento.
 - Na home, conferir #plano e os três botões de contratação. R$ 163,90 por semestre equivalem a R$ 27,32/mês e R$ 299,90 por ano a R$ 24,99/mês. O checkout cobra o total por ciclo.
-- No Financeiro, créditos e débitos manuais exigem tipo e valor positivo. A linha inteira segue a cor do movimento. O saldo da Carteira é separado do resultado mensal.
 - Em uma instalação demo nova, os quatro movimentos fictícios iniciais deixam R$ 518,00 disponíveis. Atualizações preservam o extrato existente. A migração não envia cobranças, solicita antecipações nem agenda repasses.
 ## Conexão por ambiente (KingHost)
 

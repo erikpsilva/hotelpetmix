@@ -21,10 +21,10 @@ function migrarLoja(PDO $db): void {
             instalarLoja($db);
             if($base==='hotelpetmix_modelo') continue;
             $user=substr($base,0,32);
-            foreach(['promocoes','banners','carteira'] as $table) {
+            foreach(['promocoes','banners'] as $table) {
                 $db->exec("GRANT SELECT,INSERT,UPDATE,DELETE ON $base.$table TO '$user'@'localhost'");
             }
         }
     } finally { $db->exec('USE hotelpetmix'); }
-    echo "008 - Preços, promoções, banners e carteira instalados.\n";
+    echo "008 - Preços, promoções e banners instalados.\n";
 }

@@ -5,7 +5,6 @@ $prices=$quote['prices'];
 $extrasCatalog=extrasDisponiveis($services);
 $selectedExtras=$account['extrasDraft'][$cartKey]??array_keys($cart['extras']??[]);
 if (field('action')==='revisar') $selectedExtras=(array)($_POST['extras']??[]);
-$different=$prices['pix']!==$prices['cartao'];
 $daysLabel=$quote['days'].($quote['days']===1?' diária':' diárias');
 $notes=$_POST['observacoes']??$account['rascunho'][$cartKey]??$cart['notes']??'';
 ?>
@@ -29,13 +28,13 @@ $notes=$_POST['observacoes']??$account['rascunho'][$cartKey]??$cart['notes']??''
 <div><span>Carrinho de reserva</span><h1>Quase lá!</h1>Revise sua reserva e finalize<br>a hospedagem do seu pet.</div>
 </div>
 <ol class="steps" aria-label="Etapas da reserva">
-<li><b><i class="fa-solid fa-check"></i></b> Seus dados</li><li aria-current="step"><b>2</b> Pets e reserva</li><li><b>3</b> Pagamento</li>
+<li><b><i class="fa-solid fa-check"></i></b> Seus dados</li><li aria-current="step"><b>2</b> Pets e reserva</li><li><b>3</b> Revisão</li>
 </ol>
 <?php if ($notice): ?><p role="status"><?=esc($notice)?></p><?php endif ?>
 <?php if ($error): ?><p role="alert"><?=esc($error)?></p><?php endif ?>
-<form method="post" id="booking" data-card="<?=$prices['cartao']?>" data-free="<?=$quote['free']?>">
+<form method="post" id="booking" data-free="<?=$quote['free']?>">
 <?php hiddenAction('revisar')?>
-<input type="hidden" name="preco_cartao" value="<?=$prices['cartao']?>"><input type="hidden" name="preco" value="<?=$prices['pix']?>">
+<input type="hidden" name="preco" value="<?=$prices['valor']?>">
 <section class="cart-body">
 <div class="stay">
 <i class="fa-regular fa-calendar-days"></i>
@@ -49,8 +48,8 @@ $notes=$_POST['observacoes']??$account['rascunho'][$cartKey]??$cart['notes']??''
 <div class="pet-item">
 <?php petImage($p)?>
 <div class="pet-name"><strong><?=esc($p['nome'])?></strong><small><i class="fa-solid fa-paw"></i> <?=esc($p['especie'])?></small></div>
-<div class="pet-value"><strong><?=$different?'Pix ':''?><?=brl($prices['pix']/100)?></strong>
-<?php if ($different): ?>Cartão <?=brl($prices['cartao']/100)?><br><?php endif ?>(<?=$daysLabel?>)</div>
+<div class="pet-value"><strong><?=brl($prices['valor']/100)?></strong>
+(<?=$daysLabel?>)</div>
 <div class="item-tools">
 <label><input type="checkbox" name="pets[]" value="<?=$p['id']?>" <?=in_array($p['id'],$checked,true)?'checked':''?> aria-label="Incluir <?=esc($p['nome'])?> na reserva">
 <i class="fa-solid fa-trash-can" title="Retirar da reserva"></i><i class="fa-solid fa-plus" title="Incluir na reserva"></i></label>
@@ -66,7 +65,7 @@ $notes=$_POST['observacoes']??$account['rascunho'][$cartKey]??$cart['notes']??''
 <fieldset data-extras-pet="<?=$p['id']?>"><legend><?=esc($p['nome'])?></legend>
 <?php foreach ($extrasCatalog as $serviceId=>$extra): $key=$p['id'].':'.$serviceId; ?>
 <label class="extra-choice">
-<input type="checkbox" name="extras[]" value="<?=$key?>" data-pix="<?=$extra['pix']?>" data-card="<?=$extra['cartao']?>" <?=in_array($key,$selectedExtras,true)?'checked':''?>>
+<input type="checkbox" name="extras[]" value="<?=$key?>" data-valor="<?=$extra['valor']?>" <?=in_array($key,$selectedExtras,true)?'checked':''?>>
 <span><?=esc($extra['nome'])?><span><?=esc(resumoPreco($extra))?></span></span>
 </label>
 <?php endforeach ?></fieldset>
@@ -81,14 +80,13 @@ $notes=$_POST['observacoes']??$account['rascunho'][$cartKey]??$cart['notes']??''
 <div aria-live="polite"><div class="subtotal"><span><b id="quantity"></b> (<?=$daysLabel?>)</span><b id="subtotal"></b></div>
 <div id="extra-summary"></div>
 <div class="grand"><b>Total da reserva</b><strong id="total"></strong></div>
-<div class="card-price" hidden>No cartão <b id="card-total"></b></div>
 <p id="cart-warning" hidden></p></div>
-<button type="submit" class="review"><i class="fa-solid fa-lock"></i> Revisar e pagar <i class="fa-solid fa-arrow-right"></i></button>
+<button type="submit" class="review"><i class="fa-solid fa-lock"></i> Revisar reserva <i class="fa-solid fa-arrow-right"></i></button>
 <a href="<?=esc($agenda)?>"><i class="fa-solid fa-arrow-left"></i> Voltar e editar</a>
 </section>
 <div class="safe"><img src="<?=BASE_URL?>/pages/tutor/terrier.webp" alt=""><i class="fa-regular fa-heart"></i>
 <h2><i class="fa-solid fa-shield-heart"></i> Reserva segura</h2>
-<ul><li>Vagas verificadas</li><li>Valores por pet</li><li>Revisão antes do pagamento</li></ul></div>
+<ul><li>Vagas verificadas</li><li>Valores por pet</li><li>Revisão antes do envio</li></ul></div>
 </aside>
 </form>
 <div id="como">

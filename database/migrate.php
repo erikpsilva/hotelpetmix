@@ -23,8 +23,7 @@ function concluirMigracoes(PDO $db, string $dir): void
     if (!is_file($segredoAsaas)) {
         echo "      Para cobrar, copie database/runtime/asaas.exemplo.json para $segredoAsaas e preencha as chaves.\n";
     }
-    require_once __DIR__.'/006_reservas.php';
-    migrarCheckoutTutor($db);
+    // Etapa 006 aposentada. Preservar as colunas históricas de reservas.
     $db->exec(file_get_contents(__DIR__ . '/administradores.sql'));
     echo "007 - Gestão de administradores da central verificada.\n";
     migrarLoja($db);

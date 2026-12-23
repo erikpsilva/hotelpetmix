@@ -84,7 +84,7 @@ function brand(array $site): void { ?>
 <?php if ($available): ?>
 <form action="<?=esc($publicUrl)?>#agenda">
 <label>Qual é o seu pet?<select name="especie" required><option value="">Escolha a espécie</option>
-<?php foreach ($available as $e): ?><option data-vagas="<?=$e['vagas']?>" value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · Pix <?=brl($e['diaria'])?> · Cartão <?=brl($e['diaria_cartao']??$e['diaria'])?></option><?php endforeach ?>
+<?php foreach ($available as $e): ?><option data-vagas="<?=$e['vagas']?>" value="<?=$e['id']?>" <?=$selected===$e['id']?'selected':''?>><?=esc($e['nome'])?> · <?=brl($e['diaria'])?> por diária</option><?php endforeach ?>
 </select></label>
 <label>Entrada<input type="date" name="entrada" min="<?=$minEntrada?>" value="<?=esc($start >= $minEntrada ? $start : '')?>" required></label>
 <label>Saída<input type="date" name="saida" min="<?=$minSaida?>" value="<?=esc($start >= $minEntrada ? $end : '')?>" required></label>
@@ -106,9 +106,7 @@ function brand(array $site): void { ?>
 <?php foreach (array_values($offers) as $i=>$s): ?><article>
 <i class="fa-solid fa-<?= ['house','sun','heart'][$i%3] ?>"></i>
 <h3><?=esc($s['nome'])?></h3><p><?=esc($s['descricao'])?></p>
-<?php if ($s['preco']===null && $s['preco_cartao']===null): ?><b>Sob consulta</b>
-<?php else: ?><b>Pix · <?=$s['preco']===null?'Sob consulta':brl($s['preco'])?></b><br>
-<b>Cartão · <?=brl($s['preco_cartao']??$s['preco'])?></b><?php endif ?>
+<b><?=$s['preco']===null?'Sob consulta':brl($s['preco'])?></b>
 </article><?php endforeach ?>
 </div></section>
 <?php endif ?>

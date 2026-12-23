@@ -51,7 +51,7 @@ else:
         </form>
         <?php endforeach ?>
         </div>
-        <small>As chaves ficam só no servidor, em <code>hotelpetmix-runtime/secrets/asaas.json</code>, nunca no painel ou no Git. Webhook nas duas contas do Asaas: <code>https://hotelpetmix.com.br/asaas/webhook</code>. A seleção vale para novas assinaturas e carteiras. Sem credenciais próprias do ambiente selecionado, o hotel fica sem pagamentos online. Os saldos são separados.</small>
+        <small>As chaves ficam só no servidor, em <code>hotelpetmix-runtime/secrets/asaas.json</code>, nunca no painel ou no Git. Webhook nas duas contas do Asaas: <code>https://hotelpetmix.com.br/asaas/webhook</code>. A seleção vale apenas para assinaturas do HotelPetMix.</small>
         </div>
         <div class="pref-info"><b>Cobrança manual</b><a href="<?=h(linkTo('pagamentos'))?>">Abrir pagamentos →</a></div>
         <?php if (pagamentoDemoLocal()): ?>
@@ -64,11 +64,6 @@ else:
     <?php if ($draft): ?><div class="pref-warn"><b>Automação pendente</b><br><?=$tab==='emails'?'O envio de e-mails ainda não foi conectado. Salvar não envia mensagens.':'Ainda não há rotina de cópias automáticas. Salvar a política não cria nem remove arquivos.'?></div><?php endif ?>
     <div class="pref-grid">
     <?php switch ($tab):
-        case 'tarifas':
-            foreach (['tar_pix'=>'Pix por recebimento (R$)','tar_saque'=>'Saque Pix (R$)','tar_fixo'=>'Parcela fixa do cartão (R$)',
-                'tar_32'=>'Cartão em 32 dias (%)','tar_15'=>'Cartão em 15 dias (%)','tar_2'=>'Cartão em até 2 dias úteis (%)'] as $key=>$label)
-                entrada($key,$label,'number','required min="0" max="99.99" step="0.01"');
-            break;
         case 'geral':
             entrada('empresa','Empresa responsável','text','required maxlength="100"');
             entrada('suporte','E-mail público de suporte','email','placeholder="suporte@exemplo.com.br"');

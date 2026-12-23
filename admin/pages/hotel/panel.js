@@ -27,8 +27,6 @@ const pages = {
   reservas: ["book-open", "Reservas"],
   tutores: ["user-group", "Tutores"],
   pets: ["paw", "Pets"],
-  financeiro: ["chart-line", "Financeiro"],
-  ...(d.write ? {carteira:["wallet","Carteira"],links:["link","Links de pagamento"]} : {}),
   promocoes:["percent","Promoções"],
   banners:["images","Banners"],
   site: ["globe", "Meu site"],
@@ -74,8 +72,6 @@ const edit = (key, id, label = "Editar") =>
 const section = (title, body, action = "") =>
   `<section><div class="heading"><h2>${title}</h2>${action}</div>${body}</section>`;
 const empty = '<p class="empty">Nenhum registro por aqui.</p>';
-const movementRow = (debit, cells) => ({ cells, className: debit ? "movement-debit" : "movement-credit" });
-const signedAmount = (entry) => (entry.tipo === "despesa" ? "− " : "+ ") + money(entry.valor);
 function table(headers, rows) {
   return rows.length
     ? `<div class="scroll"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr class="${row.className || ""}">${(row.cells || row).map((v, i) => `<td data-label="${headers[i]}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
@@ -89,19 +85,10 @@ function bookings(list) {
       html(r.tutor),
       fmt(r.entrada) + " – " + fmt(r.saida),
       `<span class="tag ${r.estado}">${states[r.estado]}</span>`,
-      money(total(r)) + (r.pagamento_demo_centavos != null ? "<small>Pagamento simulado</small>" : ""),
+      money(total(r)),
       edit("estado", r.id, "Detalhes"),
     ]),
   );
-}
-function cash(type, paid = true) {
-  return d.financeiro
-    .filter(
-      (f) =>
-        f.tipo === type &&
-        (paid ? f.quitado_em?.startsWith(today.slice(0, 7)) : !f.quitado_em),
-    )
-    .reduce((sum, f) => sum + Number(f.valor), 0);
 }
 const stats = (cards) =>
   `<div class="stats">${cards.map(([i, title, value, link]) => `<a href="#${link}"><span>${icon(i)}</span><div>${title}<strong>${value}</strong></div></a>`).join("")}</div>`;
@@ -142,7 +129,7 @@ function dashboard() {
         "agenda",
       ],
       ["arrow-right-from-bracket", "Saídas previstas", count(exits), "agenda"],
-      ["wallet", "Recebido no mês", money(cash("receita")), "financeiro"],
+      ["paw", "Pets cadastrados", d.pets.length, "pets"],
     ]) +
     `<div class="columns">${section("Movimento de hoje", moves || empty, '<a href="#agenda">Abrir agenda →</a>')}
  ${section(
@@ -213,7 +200,7 @@ function render() {
           '<button type="button" data-theme-choice="'+mode+'" aria-pressed="'+(document.documentElement.dataset.theme===mode)+'">'+icon(symbol)+name+'</button>'
         ).join("")+'</div><p id="theme-status" role="status"></p>');
       break;
-    case "carteira": case "links": case "banners": case "promocoes":
+    case "banners": case "promocoes":
       view = lojaView(page); break;
     case "inicio":
       view = dashboard();
@@ -227,40 +214,6 @@ function render() {
         bookings(d.reservas),
         '<input id="filter" placeholder="Buscar pet, tutor ou situação">',
       );
-      break;
-    case "financeiro":
-      view =
-        stats([
-          ["arrow-down", "Receitas do mês", money(cash("receita")), page],
-          ["arrow-up", "Despesas do mês", money(cash("despesa")), page],
-          [
-            "wallet",
-            "Saldo do mês",
-            money(cash("receita") - cash("despesa")),
-            page,
-          ],
-          ["clock", "A receber", money(cash("receita", false)), page],
-        ]) +
-        (d.write ? `<div class="finance-wallet">
-          <div>Disponível na carteira${d.modo === "demo" ? " · Simulação" : ""}
-            <strong>${money(d.wallet.saldo / 100)}</strong>
-          </div>
-          <a href="#carteira">Ver extrato →</a>
-        </div>` : "") +
-        section(
-          "Lançamentos",
-          table(
-            ["Descrição", "Tipo", "Vencimento", "Valor", "Situação"],
-            d.financeiro.map((f) => movementRow(f.tipo === "despesa", [
-              html(f.descricao),
-              f.tipo === "despesa" ? "Débito" : "Crédito",
-              fmt(f.vencimento, { dateStyle: "short" }),
-              signedAmount(f),
-              f.quitado_em ? "Quitado" : edit("quitar", f.id, "Dar baixa"),
-            ])),
-          ),
-          newBtn(page, "Lançamento"),
-        );
       break;
     case "site":
       view =
@@ -317,22 +270,20 @@ function render() {
         ],
         especies: [
           "Espécie",
-          ["Espécie", "Atende", "Vagas", "Pix / diária", "Cartão / diária"],
+          ["Espécie", "Atende", "Vagas", "Diária"],
           (r) => [
             r.nome,
             r.atende ? "Sim" : "Não",
             r.vagas,
             r.diaria === null ? "—" : money(r.diaria),
-            r.diaria === null ? "—" : money(r.diaria_cartao ?? r.diaria),
           ],
         ],
         servicos: [
           "Serviço",
-          ["Serviço", "Pix", "Cartão", "Visível", "Carrinho"],
+          ["Serviço", "Preço", "Visível", "Carrinho"],
           (r) => [
             r.nome,
             r.preco === null ? "Sob consulta" : money(r.preco),
-            (r.preco_cartao ?? r.preco) == null ? "Sob consulta" : money(r.preco_cartao ?? r.preco),
             r.ativo ? "Sim" : "Não",
             r.ativo && r.preco != null && (r.no_carrinho ?? (r.nome.trim().toLowerCase()!=="hospedagem")) ? "Sim" : "Não",
           ],
@@ -389,14 +340,12 @@ function render() {
 const modal = $("dialog");
 function openForm(key, id) {
   const r =
-    ["desativar_link","sincronizar"].includes(key) ? {} : key === "site"
+    key === "site"
       ? d.site
       : id
         ? find(
             key === "estado"
               ? "reservas"
-              : key === "quitar"
-                ? "financeiro"
                 : key === "remover"
                   ? "fotos"
                   : key,
@@ -424,18 +373,15 @@ function openForm(key, id) {
   let body = "",
     save = d.write;
   const names = {
-    recebimento:"Recebimento no cartão", saque:"Saque via Pix", desativar_link:"Desativar link", sincronizar:"Consultar Asaas",
     reservar: "Nova reserva",
     estado: "Detalhes da reserva",
     foto: "Adicionar foto",
     remover: "Remover foto?",
-    quitar: "Confirmar baixa?",
   };
   switch (key) {
     case "reservar":
       body =
         tutor() +
-        select("metodo","Preço de referência · sem cobrança automática",[["pix","Pix"],["cartao","Cartão de crédito"]])+
         '<div id="choices"></div>' +
         input("entrada", "Entrada", "date", true, selected) +
         input("saida", "Saída", "date", true, shift(selected, 1)) +
@@ -503,61 +449,30 @@ function openForm(key, id) {
         save = false;
       }
       break;
-    case "financeiro":
-      body =
-        select("tipo", "Tipo", [
-          ["", "Selecione o tipo"],
-          ["receita", "Crédito (receita)"],
-          ["despesa", "Débito (despesa)"],
-        ]) +
-        input("descricao", "Descrição") +
-        input("valor", "Valor (R$)", "number") +
-        input("vencimento", "Vencimento", "date", true, today) +
-        select("pago", "Quitado?", yes) +
-        `<label>Reserva (opcional)<select name="reserva_id"><option value="">Sem vínculo</option>${d.reservas.map((a) => `<option value="${a.id}">#${a.id} · ${pets(a)} · ${fmt(a.entrada)}</option>`).join("")}</select></label>`;
-      break;
-    case "quitar":
-      body = html(r.descricao) + " · " + signedAmount(r);
-      break;
     case "promocoes":
       body=select("especie_id","Espécie",options(d.especies.filter(x=>x.atende || x.id===r.especie_id)))+
-        input("noites","Quantidade exata de diárias","number")+input("pix","Pacote por pet no Pix (R$)","number")+
-        input("cartao","Pacote por pet no cartão (R$)","number")+select("ativo","Ativo",yes,r.ativo??1);
+        input("noites","Quantidade exata de diárias","number")+input("pix","Pacote por pet (R$)","number")+
+        select("ativo","Ativo",yes,r.ativo??1);
       break;
     case "banners":
       body=input("titulo","Título")+text("descricao","Descrição")+input("imagem","Imagem opcional · até 2 MB","file",false)+
         input("destino","Destino · #agenda, /tutor ou https://…","text",false)+input("botao","Texto do botão","text",false)+
         input("inicio","Exibir a partir de","date",false)+input("fim","Exibir até","date",false)+input("ordem","Ordem","number",true,r.ordem??0)+select("ativo","Visível",yes,r.ativo??1);
       break;
-    case "links":
-      body=input("descricao","Serviço ou descrição")+input("valor","Valor (R$)","number")+select("metodo","Forma de pagamento",[["pix","Pix"],["cartao","Cartão de crédito"]])+"<p>Link de uso único. Copie o endereço após salvar.</p>";
-      break;
-    case "recebimento":
-      body=select("prazo_cartao","Prazo para novas vendas",prazosCartao.map(([dias,label])=>[dias,label+" · "+(d.tarifas["tar_"+dias]/100).toFixed(2).replace(".",",")+"% + "+money(d.tarifas.tar_fixo/100)]),d.prazoCartao)+
-        "<p>O Pix continua imediato. Cobranças já criadas mantêm as condições originais.</p>";
-      break;
-    case "saque":
-      body=input("valor","Valor a enviar (R$)","number")+select("tipo_chave","Tipo de chave",[["CPF","CPF"],["CNPJ","CNPJ"],["EMAIL","E-mail"],["PHONE","Telefone com +55"],["EVP","Chave aleatória"]])+input("chave","Chave Pix")+
-        (d.modo==="demo"?"<p>Simulação local. Use dados fictícios.</p>":input("senha","Senha do administrador","password"))+
-        '<input type="hidden" name="taxa_saque" value="'+d.tarifas.tar_saque+'"><input type="hidden" name="operacao" value="'+html(d.operacao)+'"><p id="debit"></p>';
-      break;
-    case "sincronizar": body="<p>Consultar a situação deste movimento no Asaas?</p>";break;
-    case "desativar_link": body="<p>Desativar esta cobrança avulsa?</p>";break;
     case "especies":
       body =
         input("nome", "Espécie") +
         select("atende", "Atende?", yes) +
         input("vagas", "Vagas", "number") +
-        input("diaria", "Diária no Pix (R$)", "number", false)+input("diaria_cartao","Cartão (R$) · em branco usa Pix","number",false);
+        input("diaria", "Diária (R$)", "number", false);
       break;
     case "servicos":
       body =
         input("nome", "Serviço") +
         text("descricao", "Descrição") +
-        input("preco", "Preço no Pix (R$)", "number", false) +
-        input("preco_cartao", "Cartão (R$) · em branco usa Pix", "number", false) +
+        input("preco", "Preço (R$)", "number", false) +
         select("no_carrinho","Oferecer no carrinho por pet?",yes,r.no_carrinho ?? Number(r.nome?.trim().toLowerCase()!=="hospedagem"))+
-        "<p>Somente serviços visíveis e com preço no Pix aparecem como extras.</p>"+
+        "<p>Somente serviços visíveis e com preço aparecem como extras.</p>"+
         select("ativo", "Exibir no site?", yes, r.ativo ?? 1);
       break;
     case "site":
@@ -613,12 +528,7 @@ function openForm(key, id) {
   }
   $("#formBody").innerHTML =
     `<h2>${names[key] || pages[key][1]}</h2><input type="hidden" name="action" value="${key}"><input type="hidden" name="id" value="${id || 0}">${body}`;
-  $("#save").textContent=key==="saque"?"Revisar saque":key==="sincronizar"?"Consultar":key==="desativar_link"?"Desativar":"Salvar";
-  if(key==="saque"){
-    const amount=$("input[name=valor]");
-    amount.oninput=()=>$("#debit").textContent="Tarifa "+money(d.tarifas.tar_saque/100)+" · Débito total "+money(Number(amount.value)+d.tarifas.tar_saque/100);
-    amount.oninput();
-  }
+  $("#save").textContent="Salvar";
   $("#save").hidden = !save;
   $("[role=alert]").textContent = "";
   if (key === "reservar") {
@@ -632,7 +542,7 @@ function openForm(key, id) {
         pets
           .map(
             (p) =>
-              `<label class="check"><input type="checkbox" name="pets[]" value="${p.id}"> ${html(p.nome)} · Pix ${money(find("especies",p.especie_id).diaria)} · Cartão ${money(find("especies",p.especie_id).diaria_cartao ?? find("especies",p.especie_id).diaria)}/noite</label>`,
+              `<label class="check"><input type="checkbox" name="pets[]" value="${p.id}"> ${html(p.nome)} · ${money(find("especies",p.especie_id).diaria)}/noite</label>`,
           )
           .join("") ||
         "<p>Cadastre o tutor, o pet e ative a espécie em Preços e diárias.</p>" +
@@ -671,8 +581,6 @@ $("form").onsubmit = async (e) => {
   e.preventDefault();
   if ($("#save").hidden || $("#save").disabled) return;
   const data = new FormData(e.target);
-  if(data.get("action")==="saque" && !(await HotelPetMixModal.confirmar("Enviar "+money(data.get("valor"))+" para "+data.get("chave")+"?",
-    "Tarifa de "+money(d.tarifas.tar_saque/100)+". Débito total "+money(Number(data.get("valor"))+d.tarifas.tar_saque/100)+" · "+d.modo,"Enviar"))) return;
   data.set("csrf", d.token);
   $("#save").disabled = true;
   try {
